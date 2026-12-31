@@ -1,0 +1,5 @@
+# Avoid different Vue component scopes when checked out on Windows.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.svg text eol=lf

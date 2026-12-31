@@ -22,6 +22,7 @@
 !/web/vite.config.ts
 !/web/.prettierrc.json
 !/web/.prettierignore
+!/web/.gitattributes
 !/web/start-demo.cmd
 !/web/src/
 /web/src/**/*
