@@ -1,0 +1,223 @@
+/* 只作用于仓储页面，主题颜色和控件高度由 Element Plus 与 Art Design Pro 提供。 */
+.wh-page {
+  --wh-space: clamp(14px, 1.3vw, 22px);
+  display: grid;
+  align-content: start;
+  gap: var(--wh-space);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--el-text-color-primary);
+  font-size: 14px;
+}
+.wh-page .wh-card {
+  min-width: 0;
+  padding: var(--wh-space);
+}
+.wh-page .wh-head,
+.wh-drawer .wh-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.wh-page .wh-title,
+.wh-drawer .wh-title {
+  margin: 0;
+  color: var(--el-text-color-primary);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.wh-page .wh-actions,
+.wh-drawer .wh-actions,
+.wh-receipt .wh-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wh-page .wh-actions .el-button,
+.wh-drawer .wh-actions .el-button,
+.wh-receipt .wh-actions .el-button {
+  margin: 0;
+}
+.wh-page .wh-icon-btn {
+  min-width: 32px;
+  padding-inline: 8px;
+}
+.wh-page .wh-btn-icon {
+  display: inline-flex;
+  margin-right: 5px;
+}
+.wh-page .wh-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
+}
+.wh-page .wh-wide {
+  grid-column: 1 / -1;
+}
+.wh-page .wh-form-grid .el-input-number,
+.wh-page .wh-form-grid .el-select,
+.wh-page .wh-form-grid .el-date-editor {
+  width: 100%;
+  min-width: 0;
+}
+.wh-page .wh-form-grid .el-input-number .el-input__inner {
+  text-align: left;
+}
+.wh-page .wh-form-grid .el-form-item {
+  margin-bottom: 18px;
+  min-width: 0;
+}
+.wh-page .wh-form-grid .el-form-item__content {
+  min-width: 0;
+}
+.wh-page .wh-box {
+  padding: 14px 16px;
+  background: var(--el-fill-color-lighter);
+  border-radius: var(--el-border-radius-base);
+  color: var(--el-text-color-regular);
+  line-height: 1.7;
+}
+.wh-page .wh-block {
+  margin-bottom: 16px;
+}
+.wh-page .wh-dim,
+.wh-drawer .wh-dim {
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.wh-page .wh-lines,
+.wh-drawer .wh-lines {
+  display: grid;
+  gap: 3px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.wh-page .wh-bold,
+.wh-drawer .wh-bold {
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+}
+.wh-page .wh-number,
+.wh-drawer .wh-number {
+  font-variant-numeric: tabular-nums;
+}
+.wh-page .el-table__row .el-table__cell {
+  padding: 12px 0;
+}
+.wh-page .el-table th.el-table__cell {
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-regular);
+  font-weight: 500;
+}
+.wh-page .wh-table-link {
+  min-height: 22px;
+  justify-self: start;
+  padding: 0;
+  text-align: left;
+  line-height: 1.4;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.wh-page .el-alert .el-alert__title,
+.wh-drawer .el-alert .el-alert__title {
+  overflow-wrap: anywhere;
+}
+.wh-page .wh-totals {
+  display: grid;
+  grid-template-columns: minmax(78px, auto) minmax(0, 1fr);
+  gap: 14px;
+  align-items: baseline;
+  margin: 0;
+  color: var(--el-text-color-regular);
+  line-height: 1.5;
+}
+.wh-page .wh-totals dd {
+  overflow-wrap: anywhere;
+  text-align: right;
+  margin: 0;
+  color: var(--el-text-color-primary);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.wh-page .wh-error,
+.wh-drawer .wh-error {
+  color: var(--el-color-danger);
+}
+.wh-page .wh-success,
+.wh-drawer .wh-success {
+  color: var(--el-color-success);
+}
+.wh-page .wh-link {
+  color: var(--el-color-primary);
+}
+.wh-page .wh-space {
+  margin-bottom: var(--wh-space);
+}
+@media (min-width: 1081px) {
+  .wh-page {
+    --wh-space: var(--gap, 16px);
+  }
+  .wh-page .wh-editor .el-form-item__label {
+    height: auto;
+    line-height: 21px;
+    margin-bottom: 6px;
+  }
+  .wh-page .wh-editor .el-form-item {
+    margin-bottom: 14px;
+  }
+  .wh-page .wh-editor .wh-wide:last-child {
+    margin-bottom: 0;
+  }
+  .wh-page .wh-box {
+    padding: 10px 14px;
+  }
+  .wh-page .wh-block {
+    margin-bottom: 12px;
+  }
+}
+@media (min-width: 1081px) and (max-height: 925px) {
+  .wh-page .wh-head {
+    margin-bottom: 10px;
+  }
+  .wh-page .wh-lines {
+    gap: 1px;
+  }
+  .wh-page .el-table__row .el-table__cell {
+    padding: 7px 0;
+  }
+  .wh-page .el-table th.el-table__cell {
+    padding: 8px 0;
+  }
+  .wh-page .wh-editor .el-form-item {
+    margin-bottom: 10px;
+  }
+  .wh-page .wh-editor .el-form-item__label {
+    margin-bottom: 4px;
+  }
+  .wh-page .wh-box {
+    padding: 7px 12px;
+    line-height: 1.55;
+  }
+}
+@media (max-width: 680px) {
+  .wh-page .wh-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wh-page .wh-actions {
+    gap: 6px;
+  }
+  .wh-page .wh-form-grid .el-form-item {
+    margin-bottom: 14px;
+  }
+  .wh-page .wh-totals {
+    gap: 10px;
+  }
+}
