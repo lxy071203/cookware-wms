@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
-import { api, type Stack } from '@/api'
+import { api, can, type Stack } from '@/api'
 import StackDrawer from './StackDrawer.vue'
 import { canWrite, itemKey, numberText, statusColor, statuses, textOf, useData } from './warehouse'
 
@@ -252,7 +252,7 @@ function warnings(row: Stack) {
           >
         </div>
         <div class="wh-actions">
-          <el-button v-if="canWrite" type="primary" @click="router.push('/inbound')">
+          <el-button v-if="can('inbound')" type="primary" @click="router.push('/inbound')">
             <span class="wh-btn-icon"><WIcon name="add-line" :size="16" /></span>生产转入
           </el-button>
           <el-button @click="router.push('/map')">
@@ -280,6 +280,7 @@ function warnings(row: Stack) {
         <template #title>
           未找到在库堆垛 {{ detailNumber }}。
           <el-button
+            v-if="can('ledger')"
             type="primary"
             link
             @click="router.push({ path: '/transactions', query: { stack: detailNumber } })"
@@ -361,13 +362,13 @@ function warnings(row: Stack) {
             <div class="wh-actions">
               <el-button type="primary" link @click="open(row)">详情</el-button>
               <el-button
-                v-if="canWrite && row.status === '待包装'"
+                v-if="can('outbound') && row.status === '待包装'"
                 type="primary"
                 link
                 @click="launch('/outbound', row)"
                 >领用</el-button
               >
-              <el-button v-else-if="canWrite" type="primary" link @click="launch('/stocktake', row)"
+              <el-button v-else-if="can('stocktake')" type="primary" link @click="launch('/stocktake', row)"
                 >盘点</el-button
               >
             </div>

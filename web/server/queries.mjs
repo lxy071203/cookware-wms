@@ -34,8 +34,10 @@ export function stacks(db, catalog = products(db)) {
       a.totalLayers,a.batchCount,a.totalQty,l.maxLayers,l.maxHeight,l.maxWeight,l.capacity,
       EXISTS(SELECT 1 FROM inventory_txn t JOIN document d ON d.number=t.orderNo
         WHERE t.stack=s.stack AND d.kind='CK' AND NOT EXISTS(SELECT 1 FROM document v WHERE v.reversalOf=d.number)) partial,
-      EXISTS(SELECT 1 FROM inventory_txn t JOIN document d ON d.number=t.orderNo
-        WHERE t.stack=s.stack AND d.kind IN ('CK','PD') AND t.change<>0 AND NOT EXISTS(SELECT 1 FROM document v WHERE v.reversalOf=d.number)) estimated
+      COALESCE((SELECT d.kind IN ('CK','PD') FROM inventory_txn t JOIN document d ON d.number=t.orderNo
+        WHERE t.stack=s.stack AND d.kind IN ('CK','PD','RK') AND (t.change<>0 OR t.beforeLayers<>t.afterLayers)
+        AND NOT EXISTS(SELECT 1 FROM document v WHERE v.reversalOf=d.number)
+        ORDER BY t.rowid DESC LIMIT 1),0) estimated
       FROM stack s JOIN stack_item i USING(stack)
       JOIN lot b USING(batch) JOIN product p ON p.code=b.product
       JOIN location l ON l.code=s.location JOIN present a USING(stack)

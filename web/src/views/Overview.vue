@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { type Txn } from '@/api'
+import { can } from '@/api'
+import { health, movements, warningImpacts, type Metric } from '@/insights'
 import { overview as data, fmt, areaInfo, dark, useList } from '@/model'
 import Chart from '@/components/Chart.vue'
 const router = useRouter()
-const { rows: tx, reload, error } = useList<Txn>('/transactions')
+const { rows: tx, reload, error } = useList<Metric>('/metrics')
+const score = computed(() => health(data.value))
 watch(
   () => data.value.generatedAt,
   () => reload()
@@ -70,10 +72,10 @@ const cards = computed(() => {
       unit: '件',
       meta:
         '待检 ' +
-        s.filter((i) => i.status === '待检').length +
-        ' 批 · 暂停 ' +
-        s.filter((i) => i.status === '暂停').length +
-        ' 批',
+        new Set(s.filter((i) => i.status === '待检').map((i) => i.stack)).size +
+        ' 垛 · 暂停 ' +
+        new Set(s.filter((i) => i.status === '暂停').map((i) => i.stack)).size +
+        ' 垛',
       icon: 'box-3-line',
       color: '#0ba486',
       path: '/inventory?status=待包装'
@@ -91,7 +93,9 @@ const cards = computed(() => {
       name: '当前预警',
       num: String(w.length),
       unit: '项',
-      meta: '积压 ' + deficit + ' 垛 · 低库存 ' + low + ' 种',
+      meta: score.value.safety
+        ? '紧急 ' + score.value.safety + ' 垛 · 积压 ' + deficit + ' 垛'
+        : '积压 ' + deficit + ' 垛 · 低库存 ' + low + ' 种',
       icon: 'alarm-warning-line',
       color: '#e58b2d',
       path: '/warnings'
@@ -99,12 +103,8 @@ const cards = computed(() => {
   ]
 })
 const span = ref(7)
-const dates = computed(() => {
-  const date = Date.parse(data.value.generatedAt.slice(0, 10) || '2026-01-01')
-  return Array.from({ length: span.value }, (_, i) =>
-    new Date(date - (span.value - 1 - i) * 86400000).toISOString().slice(0, 10)
-  )
-})
+const activity = computed(() => movements(tx.value, data.value.generatedAt, span.value))
+const dates = computed(() => activity.value.days.map((d) => d.date))
 const trend = computed(() => {
   const text = dark.value ? '#a6b4cc' : '#718198'
   return {
@@ -136,38 +136,18 @@ const trend = computed(() => {
       symbolSize: 6,
       lineStyle: { width: 2.5 },
       areaStyle: { opacity: 0.055 },
-      data: dates.value.map((d) =>
-        sum(
-          tx.value
-            .filter((t) => t.createdAt.startsWith(d) && t.kind === kind && !t.reversed)
-            .map((t) => Math.abs(t.change))
-        )
-      )
+      cursor: can('ledger') ? 'pointer' : 'default',
+      data: activity.value.days.map((day) => (kind === 'RK' ? day.incoming : day.outgoing))
     }))
   }
 })
 function showDay(i: number, j: number) {
-  router.push({ path: '/transactions', query: { date: dates.value[i], kind: j ? 'CK' : 'RK', valid: '1' } })
+  if (can('ledger'))
+    router.push({ path: '/transactions', query: { date: dates.value[i], kind: j ? 'CK' : 'RK', valid: '1' } })
 }
-const priority = [
-  '占道',
-  '超层',
-  '超高',
-  '超重',
-  '超容量',
-  '标签缺失',
-  '待检',
-  '低库存',
-  '混垛',
-  '暂停',
-  '积压'
-]
-const alerts = computed(() => {
-  const list = data.value.warnings
-  return priority
-    .map((a) => ({ name: a, total: list.filter((w) => w.alert === a).length }))
-    .filter((r) => r.total > 0)
-})
+const alerts = computed(() =>
+  warningImpacts(data.value).map((item) => ({ name: item.alert, total: item.count }))
+)
 const stateByLocation = computed(() => {
   const index = new Map<string, string>()
   for (const s of data.value.stacks) {
@@ -202,7 +182,7 @@ const stateByLocation = computed(() => {
         <div class="value">
           {{ card.num }}<span>{{ card.unit }}</span>
         </div>
-        <p class="muted">{{ card.meta }}</p>
+        <p class="muted" :class="{ emergency: card.path === '/warnings' && score.safety }">{{ card.meta }}</p>
       </RouterLink>
     </section>
     <div class="columns">
@@ -297,6 +277,14 @@ const stateByLocation = computed(() => {
       <section class="art-card panel">
         <header class="panel-title">
           <h2>预警概览</h2>
+          <RouterLink
+            class="link insight-score"
+            to="/insights"
+            :title="'查看库存健康度及行动建议 · ' + score.grade"
+          >
+            <WIcon name="pulse-line" :size="16" />智能分析
+            <strong>{{ score.score == null ? '暂无评分' : score.score + ' 分' }}</strong>
+          </RouterLink>
           <RouterLink class="link" to="/warnings"
             >全部预警<WIcon name="arrow-right-s-line" :size="16"
           /></RouterLink>
@@ -335,6 +323,21 @@ const stateByLocation = computed(() => {
 }
 .stats {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.emergency {
+  color: var(--el-color-danger);
+  font-weight: 600;
+}
+.insight-score {
+  margin-right: auto;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--el-color-primary-light-9);
+  font-size: 13px;
+  line-height: 24px;
+}
+.insight-score strong {
+  font-weight: 600;
 }
 .stat {
   position: relative;

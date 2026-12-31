@@ -33,6 +33,7 @@ const emptyLocation = (): Location => ({
   capacity: 180,
   maxWeight: 360,
   active: true,
+  note: '',
   stack: null
 })
 const p = reactive(emptyProduct()),
@@ -61,7 +62,7 @@ const list = computed(() =>
     const fields =
       'name' in r
         ? [r.name, r.code, r.spec, r.series, r.form, r.color, r.category]
-        : [r.code, r.area, r.stack || '']
+        : [r.code, r.area, r.stack || '', r.note]
     return fields.some((v) => v.toLowerCase().includes(q.value.toLowerCase().trim()))
   })
 )
@@ -116,7 +117,7 @@ const limits = {
       <el-input
         v-model="q"
         clearable
-        :placeholder="productPage ? '搜索编码、名称、类别或规格' : '搜索位置、分区或堆垛号'"
+        :placeholder="productPage ? '搜索编码、名称、类别或规格' : '搜索位置、分区、堆垛号或备注'"
         ><template #prefix><WIcon name="search-line" /></template
       ></el-input>
       <el-select v-model="state" clearable placeholder="全部状态" aria-label="启用状态"
@@ -166,7 +167,13 @@ const limits = {
           >
         </template>
         <template v-else>
-          <el-table-column prop="area" label="分区" width="85" />
+          <el-table-column prop="area" label="分区" width="70" /><el-table-column
+            prop="note"
+            label="位置备注"
+            min-width="125"
+            show-overflow-tooltip
+            ><template #default="{ row }">{{ row.note || '—' }}</template></el-table-column
+          >
           <el-table-column label="占用情况" min-width="120"
             ><template #default="{ row }">{{
               row.stack || (row.active ? '空位' : '—')
@@ -177,7 +184,7 @@ const limits = {
             :key="key"
             :label="label"
             :prop="key"
-            min-width="133"
+            min-width="117"
             align="center"
           />
         </template>
@@ -265,6 +272,13 @@ const limits = {
               :min="1"
               :precision="key === 'capacity' || key === 'maxLayers' ? 0 : 2"
               controls-position="right"
+          /></el-form-item>
+          <el-form-item label="托盘位备注" class="span-two"
+            ><el-input
+              v-model.trim="loc.note"
+              maxlength="150"
+              show-word-limit
+              placeholder="例如靠近包装线出口、仅存放轻型锅盖"
           /></el-form-item>
         </div>
         <el-alert v-if="problem" type="error" :closable="false" :title="problem" />

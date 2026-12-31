@@ -1,3 +1,5 @@
+import { installAccess } from './access.mjs'
+import { installWorkflow } from './workflow.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -13,12 +15,15 @@ export const databasePath = (demo = false) =>
 export function openDb(file = ':memory:') {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true })
   const db = new DatabaseSync(file)
-  db.exec(readFileSync(new URL('schema.sql', import.meta.url), 'utf8'))
-  // 已有演示库只补字段，保留原库存与单据。
-  if (!db.prepare("SELECT 1 FROM pragma_table_info('stack') WHERE name='obstructionNote'").get()) {
-    db.exec("ALTER TABLE stack ADD COLUMN obstructionNote TEXT NOT NULL DEFAULT ''")
+  try {
+    db.exec(readFileSync(new URL('schema.sql', import.meta.url), 'utf8'))
+    installAccess(db)
+    installWorkflow(db)
+    return db
+  } catch (e) {
+    db.close()
+    throw e
   }
-  return db
 }
 
 export function atomic(db, fn) {
@@ -75,8 +80,8 @@ export function oneOf(value, list, title) {
 }
 export function audit(db, who, action, subject, detail = '', time = now()) {
   db.prepare(
-    'INSERT INTO operation_log(userId,operator,createdAt,action,subject,detail) VALUES(?,?,?,?,?,?)'
-  ).run(who.id, who.displayName, time, action, subject, detail)
+    'INSERT INTO operation_log(userId,operator,createdAt,action,subject,detail,ip) VALUES(?,?,?,?,?,?,?)'
+  ).run(who.id, who.displayName, time, action, subject, detail, who.ip || '')
 }
 export function nextNumber(db, prefix, time = now(), width = 4) {
   const key = prefix + '-' + (time ? time.slice(0, 10).replaceAll('-', '') + '-' : '')

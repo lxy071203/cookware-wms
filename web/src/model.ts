@@ -1,9 +1,8 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
-import { api, user, type Location, type Product, type Stack, type Role } from './api'
+import { api, user, can, type Location, type Product, type Stack } from './api'
 export const demo = ref(false)
 export const dark = ref(localStorage.getItem('mendhaev-wms-theme') === 'dark')
-export const editor = computed(() => !!user.value && user.value.role !== 'reader')
-export const roles: Record<Role, string> = { admin: '系统管理员', keeper: '库管员', reader: '只读用户' }
+export const editor = computed(() => can('catalog'))
 export const fmt = (v: number) => v.toLocaleString('zh-CN')
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : '服务异常，请稍后重试')
 export interface Warning {
@@ -34,10 +33,14 @@ export const overviewError = ref('')
 let tick = 0
 export async function refreshOverview() {
   const seq = ++tick
-  if (!user.value) return
+  if (!user.value || !can('stockRead')) {
+    overview.value = emptyOverview
+    overviewError.value = ''
+    return
+  }
   try {
     const data = await api<Overview>('/overview')
-    if (seq === tick && user.value) {
+    if (seq === tick && can('stockRead')) {
       overview.value = data
       overviewError.value = ''
     }

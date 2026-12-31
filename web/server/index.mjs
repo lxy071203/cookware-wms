@@ -3,14 +3,17 @@ import express from 'express'
 import { createServer } from 'node:http'
 import { application } from './app.mjs'
 import { openDb, databasePath } from './db.mjs'
-import { seed } from './seed.mjs'
+import { seed, demoPeople } from './seed.mjs'
 
 const dev = process.argv.includes('--dev')
 const demo = process.argv.includes('--demo')
 const publicOrigin = process.env.WMS_ORIGIN || ''
 if (demo && publicOrigin) throw new Error('演示版不能配置外部访问地址')
 const db = openDb(databasePath(demo))
-if (demo) seed(db)
+if (demo) {
+  seed(db)
+  demoPeople(db)
+}
 if (!db.prepare('SELECT 1 FROM account').get()) throw new Error('请先执行 npm run init 初始化正式库')
 const app = application(db, { demo, publicOrigin })
 const http = createServer(app)

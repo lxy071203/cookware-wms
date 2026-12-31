@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { type Txn, api, user, newKey } from '@/api'
+import { type Txn, api, can, newKey } from '@/api'
 import { overview, useList, errorText, inventoryLink } from '@/model'
 import { txLabel } from './warehouse/warehouse'
 const route = useRoute(),
@@ -28,6 +28,9 @@ watch(
 const matched = computed(() =>
   rows.value.filter(
     (r) =>
+      (!route.query.product || r.product === route.query.product) &&
+      (!route.query.from || r.createdAt.slice(0, 10) >= String(route.query.from)) &&
+      (!route.query.to || r.createdAt.slice(0, 10) <= String(route.query.to)) &&
       (!route.query.stack || r.stack === route.query.stack) &&
       (!route.query.batch || r.batch === route.query.batch) &&
       (!route.query.valid || !r.reversed) &&
@@ -51,13 +54,17 @@ function reset() {
   q.value = kind.value = date.value = ''
   router.replace('/transactions')
 }
+function clearPeriod() {
+  const { from, to, ...rest } = route.query
+  router.replace({ path: '/transactions', query: rest })
+}
 async function reverse(row: Txn) {
   try {
     const { value } = await ElMessageBox.prompt(
-      '确认冲销 ' + row.order + '？库存将反向调整并创建新流水。',
+      '申请冲销 ' + row.order + '，由另一名系统管理员复核。通过后才会反向调整库存。',
       '单据红冲',
       {
-        confirmButtonText: '确认红冲',
+        confirmButtonText: '提交申请',
         cancelButtonText: '取消',
         inputPattern: /\S/,
         inputErrorMessage: '请说明原因',
@@ -66,9 +73,9 @@ async function reverse(row: Txn) {
       }
     )
     saving.value = true
-    await api('/reversals', { order: row.order, reason: value }, newKey())
+    const work = await api<{ id: string }>('/reversals', { order: row.order, reason: value }, newKey())
     detail.value = undefined
-    ElMessage.success('已生成红冲单和反向流水')
+    ElMessage.success('红冲申请 ' + work.id + ' 已提交，可在我的申请中追踪。')
     await reload()
   } catch (e) {
     if (e !== 'cancel' && e !== 'close') ElMessage.error(errorText(e))
@@ -92,6 +99,10 @@ async function reverse(row: Txn) {
         placeholder="过账日期"
         style="flex-grow: 0; width: 175px"
       />
+      <el-tag v-if="route.query.product">{{ route.query.product }}</el-tag>
+      <el-tag v-if="route.query.from || route.query.to" closable @close="clearPeriod"
+        >{{ route.query.from || '开始' }} 至 {{ route.query.to || '今天' }}</el-tag
+      >
       <el-tag v-if="route.query.stack">{{ route.query.stack }}</el-tag>
       <el-tag v-if="route.query.batch">{{ route.query.batch }}</el-tag>
       <el-tag v-if="route.query.valid">仅有效单据</el-tag>
@@ -106,7 +117,7 @@ async function reverse(row: Txn) {
         <div class="row">
           <button class="plain icon-btn" aria-label="刷新流水" @click="reload">
             <WIcon name="refresh-line" /></button
-          ><a class="link" href="/api/exports/transactions.csv" download
+          ><a v-if="can('export')" class="link" href="/api/exports/transactions.csv" download
             ><WIcon name="download-2-line" />导出全部流水</a
           >
         </div>
@@ -220,12 +231,12 @@ async function reverse(row: Txn) {
           <el-button v-if="inStock" @click="router.push(inventoryLink(detail))">查看堆垛</el-button>
           <el-button @click="showBatch(detail.batch)">同批次流水</el-button>
           <el-button
-            v-if="user?.role === 'admin' && !detail.reversed && ['RK', 'CK'].includes(detail.kind)"
+            v-if="can('reverse') && !detail.reversed && ['RK', 'CK'].includes(detail.kind)"
             plain
             type="danger"
             :loading="saving"
             @click="reverse(detail)"
-            >红冲</el-button
+            >申请红冲</el-button
           >
         </div></template
       >

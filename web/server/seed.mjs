@@ -1,6 +1,24 @@
 import { atomic, today, now, hashPassword, random, audit } from './db.mjs'
 import { inbound, addBatch, changeStock } from './posting.mjs'
 
+const additionalPeople = [
+  ['supervisor', '仓库主管', 'supervisor'],
+  ['production', '生产车间', 'production'],
+  ['packing', '包装车间', 'packing'],
+  ['quality', '质检员', 'quality']
+]
+function addPeople(db, people, passwords) {
+  const add = db.prepare('INSERT INTO account(username,displayName,role,passwordHash) VALUES(?,?,?,?)')
+  for (const [name, label, role] of people)
+    add.run(name, label, role, hashPassword(passwords[name] || random()))
+}
+// 既有的本机演示库只补齐缺少的岗位，保留既有人员、口令和库存。
+export function demoPeople(db) {
+  const missing = additionalPeople.filter(
+    ([name]) => !db.prepare('SELECT 1 FROM account WHERE username=?').get(name)
+  )
+  if (missing.length) atomic(db, () => addPeople(db, missing, {}))
+}
 // 只向空库装载独立生成的示例数据。受保护的展示站可传入每个账号独立的随机口令。
 export function seed(db, passwords = {}) {
   if (db.prepare('SELECT count(*) n FROM account').get().n) return
@@ -8,15 +26,10 @@ export function seed(db, passwords = {}) {
     const people = [
       ['admin', '系统管理员', 'admin'],
       ['keeper', '林晓', 'keeper'],
-      ['reader', '只读访客', 'reader']
+      ['reader', '只读访客', 'reader'],
+      ...additionalPeople.filter(([name]) => !!passwords[name])
     ]
-    for (const [name, label, role] of people)
-      db.prepare('INSERT INTO account(username,displayName,role,passwordHash) VALUES(?,?,?,?)').run(
-        name,
-        label,
-        role,
-        hashPassword(passwords[name] || random())
-      )
+    addPeople(db, people, passwords)
     const who = db.prepare('SELECT id,displayName,role FROM account WHERE role=?').get('keeper')
     const catalog = [
       ['JG', '平底煎锅', '锅体', '28 cm', '铝合金', '曜石黑', '6', 12, 80],
@@ -54,7 +67,9 @@ export function seed(db, passwords = {}) {
     for (const area of ['A1', 'A2', 'B1', 'B2']) {
       for (let n = 0; n < 8; n++) {
         const code = area + '-0' + (1 + Math.floor(n / 4)) + '-0' + (1 + (n % 4)) + '-01'
-        db.prepare('INSERT INTO location VALUES (?,?,?,?,?,?,?)').run(code, area, 8, 165, 180, 360, 1)
+        db.prepare(
+          'INSERT INTO location(code,area,maxLayers,maxHeight,capacity,maxWeight,active) VALUES (?,?,?,?,?,?,?)'
+        ).run(code, area, 8, 165, 180, 360, 1)
         positions.push(code)
       }
     }

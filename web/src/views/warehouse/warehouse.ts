@@ -1,13 +1,13 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { api, newKey, user, type Receipt, type Stack, type StackStatus } from '@/api'
+import { api, newKey, can, type Receipt, type Stack, type StackStatus } from '@/api'
 import './warehouse.css'
 
 export const statuses: StackStatus[] = ['待包装', '待检', '暂停']
 export const statusColor = (status: StackStatus) =>
   status === '待包装' ? 'success' : status === '待检' ? 'warning' : 'info'
 export const txLabel = { RK: '生产转入', CK: '包装领用', PD: '盘点调整', HC: '单据红冲' }
-export const canWrite = computed(() => user.value?.role === 'admin' || user.value?.role === 'keeper')
+export const canWrite = computed(() => ['inbound', 'outbound', 'stocktake'].some(can))
 export const textOf = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : '请求失败，请重试')
 export const itemKey = (row: Pick<Stack, 'stack' | 'batch'>) => JSON.stringify([row.stack, row.batch])
@@ -92,7 +92,7 @@ export function useStackList() {
 }
 
 // 服务器可能已经过账但响应丢失。同一份输入在当前表单内重试时复用请求键。
-export function usePost(path: '/inbounds' | '/outbounds' | '/stocktakes') {
+export function usePost(path: '/inbounds' | '/outbounds') {
   const submitting = ref(false)
   const postError = ref('')
   const receipt = shallowRef<Receipt | null>(null)

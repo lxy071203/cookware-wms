@@ -6,12 +6,13 @@ import { chromium } from 'playwright-core'
 import express from 'express'
 import { application } from '../server/app.mjs'
 import { openDb } from '../server/db.mjs'
-import { seed } from '../server/seed.mjs'
+import { seed, demoPeople } from '../server/seed.mjs'
 import { transactions, stacks } from '../server/queries.mjs'
 
 // 在内存数据库和临时端口运行，不改动使用中的演示库和正式库。
 const db = openDb()
 seed(db)
+demoPeople(db)
 const app = application(db, { demo: true })
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 app.use(express.static(dist))
@@ -147,9 +148,27 @@ try {
   assert.match(await targetSlot.innerText(), /4×12 \.?\+ 7 · 55 件/)
   await go('/stocktake' + suffix)
   await fill('输入实际件数', '53')
-  await fill('填写复核人姓名', '示例复核人')
+  await fill('有差异时请说明原因，复核人由系统记录', '实物复点比账面少两件')
   await shot('stocktake')
-  await confirm('盘点调整', 'PD', 53)
+  await click('提交复核')
+  await click('确认提交')
+  await page.waitForURL('**/mine?id=*')
+  await page.getByRole('button', { name: '撤回申请' }).waitFor()
+  assert.equal(stacks(db).find((s) => s.stack === row.stack).qty, 55)
+  const supervisor = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1280, height: 600 } })
+  try {
+    await supervisor.goto(url + '/workflows?view=pending')
+    await supervisor.getByRole('button', { name: '仓库主管', exact: true }).click()
+    await supervisor.getByRole('button', { name: '办理', exact: true }).first().click()
+    await supervisor.getByRole('button', { name: '通过盘点', exact: true }).click()
+    await supervisor.getByRole('button', { name: '确认办理', exact: true }).click()
+    await supervisor.getByText('关联单据', { exact: true }).waitFor()
+  } finally {
+    await supervisor.close()
+  }
+  assert.equal(transactions(db)[0].kind, 'PD')
+  assert.equal(transactions(db)[0].afterQty, 53)
+  assert.equal(transactions(db)[0].reviewer, '仓库主管')
   await go('/outbound' + suffix)
   await page.getByText('整垛领用', { exact: true }).click()
   await fill('填写包装线或领用去向', '包装三线')

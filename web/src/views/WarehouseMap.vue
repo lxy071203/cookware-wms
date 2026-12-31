@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { areaInfo, editor, inventoryLink, overview as data, refreshOverview } from '@/model'
-import { type Location, type Stack } from '@/api'
+import { areaInfo, fmt, inventoryLink, overview as data, refreshOverview } from '@/model'
+import { can, type Location, type Stack } from '@/api'
+import { positionUsage } from '@/insights'
 import StackDrawer from './warehouse/StackDrawer.vue'
 const route = useRoute(),
   router = useRouter()
@@ -58,9 +59,11 @@ const positions = computed(() =>
         (status.value === '占用' && !!head) ||
         (status.value === '部分拆垛' && head?.partial)) &&
       (!search.value ||
-        [loc.code, ...items.flatMap((i) => [i.product, i.stack, i.batch, i.name, i.label])].some((f) =>
-          f.toLowerCase().includes(search.value.toLowerCase().trim())
-        ))
+        [
+          loc.code,
+          loc.note || '',
+          ...items.flatMap((i) => [i.product, i.stack, i.batch, i.name, i.label])
+        ].some((f) => f.toLowerCase().includes(search.value.toLowerCase().trim())))
     return { loc, items, head, key, tone, all, count, layers, age, matches }
   })
 )
@@ -70,6 +73,7 @@ const current = computed(() =>
   )
 )
 const detail = computed(() => current.value?.items.find((i) => i.batch === drawer.value))
+const usage = computed(() => (current.value ? positionUsage(current.value.loc, current.value.items) : []))
 const hitCount = computed(() => positions.value.filter((p) => p.matches).length)
 function stackSize(items: Stack[], layers: number, count: number) {
   if (items.length > 1) return layers + ' 层 · ' + items.length + ' 批 · ' + count + ' 件'
@@ -211,7 +215,7 @@ watch(
     <el-drawer
       :model-value="!!current && !detail"
       :title="current?.loc.code"
-      size="min(390px,100vw)"
+      size="min(425px,100vw)"
       @update:model-value="
         (v: boolean) => {
           if (!v && !drawer) router.replace('/map')
@@ -222,10 +226,35 @@ watch(
         <div class="row">
           <el-tag>{{ current.key }}</el-tag><b>{{ current.loc.stack }}</b>
         </div>
-        <div class="limits">
-          容量 {{ current.loc.capacity }} 件 · 限 {{ current.loc.maxLayers }} 层<br />限高
-          {{ current.loc.maxHeight }} cm · 承重 {{ current.loc.maxWeight }} kg
-        </div>
+        <section class="limits">
+          <h2>托盘位容量利用</h2>
+          <div v-for="u in usage" :key="u.name" class="dimension" :class="{ exceeded: u.exceeded }">
+            <div class="measure">
+              <span>{{ u.name }}<small v-if="u.estimated">（估算）</small></span>
+              <span>{{ fmt(u.value) }} / {{ fmt(u.max) }} {{ u.unit }}</span>
+              <b>{{ u.ratio }}%</b>
+            </div>
+            <el-progress
+              :percentage="Math.min(100, u.ratio)"
+              :show-text="false"
+              :stroke-width="6"
+              :color="u.exceeded ? 'var(--el-color-danger)' : 'var(--el-color-primary)'"
+            />
+            <p v-if="u.exceeded" class="excess">超出上限 {{ fmt(u.value - u.max) }} {{ u.unit }}</p>
+          </div>
+          <p v-if="current.head?.estimated" class="muted">堆高、重量为变动后的估算值，请现场复核。</p>
+          <p v-if="current.items.length > 1" class="muted">
+            混垛按批次累加件数与层数，堆高、重量按整垛计算。
+          </p>
+          <p v-if="current.loc.note" class="position-note">位置备注　{{ current.loc.note }}</p>
+          <el-alert
+            v-if="current.head?.obstructionNote"
+            type="error"
+            show-icon
+            :closable="false"
+            :title="'占道记录　' + current.head.obstructionNote"
+          />
+        </section>
         <template v-if="current.head">
           <div v-for="row in current.items" :key="row.batch" class="art-card panel grid">
             <div>
@@ -251,7 +280,10 @@ watch(
             />
             <div class="row">
               <el-button @click="drawer = row.batch">追溯详情</el-button
-              ><el-button v-if="editor && row.status === '待包装'" type="primary" @click="transfer(row)"
+              ><el-button
+                v-if="can('outbound') && row.status === '待包装'"
+                type="primary"
+                @click="transfer(row)"
                 >包装领用</el-button
               >
             </div>
@@ -259,7 +291,7 @@ watch(
           </div>
         </template>
         <el-button
-          v-else-if="current.loc.active && editor"
+          v-else-if="current.loc.active && can('inbound')"
           type="primary"
           @click="router.push({ path: '/inbound', query: { location: current.loc.code } })"
           >转入此位置</el-button
@@ -455,6 +487,32 @@ h3 {
 .limits {
   line-height: 1.9;
   color: var(--art-gray-700);
+  display: grid;
+  gap: 10px;
+}
+.measure {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+}
+.measure span:nth-child(2) {
+  text-align: right;
+}
+.measure b {
+  min-width: 56px;
+  text-align: right;
+  color: var(--art-gray-900);
+}
+.exceeded .measure b,
+.excess {
+  color: var(--el-color-danger);
+}
+.position-note {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--art-gray-100);
+  overflow-wrap: anywhere;
 }
 @media (min-width: 1001px) and (max-height: 1020px) {
   .legend {

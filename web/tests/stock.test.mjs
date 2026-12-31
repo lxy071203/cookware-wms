@@ -12,6 +12,8 @@ function fixture(t) {
   t.after(() => db.close())
   const who = db.prepare('SELECT id,role,displayName FROM account WHERE role=?').get('admin')
   const op = (path, b, key = crypto.randomUUID()) => post(db, who, path, b, key)
+  const keeper = db.prepare('SELECT id,role,displayName FROM account WHERE role=?').get('keeper')
+  const request = (path, b) => post(db, keeper, path, b, crypto.randomUUID())
   const payload = {
     product: 'BZP-JG-0001',
     productionDate: today(-90),
@@ -26,7 +28,7 @@ function fixture(t) {
     status: '待包装'
   }
   const incoming = (changes = {}) => op('inbounds', { ...payload, ...changes })
-  return { db, who, op, incoming, payload }
+  return { db, who, op, incoming, payload, request }
 }
 const dest = { target: '包装一线', recipient: '李明' }
 const inspect = (db, receipt) =>
@@ -52,7 +54,7 @@ test('演示库含足量数据，每个半成品当前余量等于流水净额',
   assert.ok(d.warnings.some((w) => w.alert === '低库存' && w.product === 'BZP-GG-0009'))
 })
 test('72 件转入，领 17，拒绝超领，盘点到 53，清垛后可复用托盘位', (t) => {
-  const { db, op, incoming } = fixture(t)
+  const { db, op, incoming, request } = fixture(t)
   const initial = incoming()
   assert.equal(initial.qty, 72)
   assert.throws(() => incoming(), /占用/)
@@ -62,7 +64,10 @@ test('72 件转入，领 17，拒绝超领，盘点到 53，清垛后可复用�
   const before = transactions(db).length
   assert.throws(() => op('outbounds', { ...picked, ...dest, version: 2, qty: 56 }), /现有 55 件，申请 56 件/)
   assert.equal(transactions(db).length, before)
-  const count = op('stocktakes', { ...picked, version: 2, qty: 53, layers: 5, reviewer: '王明' })
+  const submitted = request('stocktakes', { ...picked, version: 2, qty: 53, layers: 5, note: '核实少 2 件' })
+  assert.equal(submitted.status, 'pending')
+  assert.equal(inspect(db, picked).qty, 55)
+  const [count] = op('decisions', { id: submitted.id, action: 'approve' }).receipts
   assert.equal(transactions(db)[0].change, -2)
   assert.equal(inspect(db, count).topQty, 5)
   const finished = op('outbounds', { ...count, ...dest, version: 3, qty: 53 })
@@ -112,11 +117,14 @@ test('事务中途失败全部回滚，历史流水不可编辑或删除', (t) =
   assert.throws(() => db.exec('UPDATE inventory_txn SET afterQty=0'), /不可修改/)
 })
 test('红冲需管理员且不得重复，已动用的转入不能回退', (t) => {
-  const { db, op, incoming } = fixture(t)
+  const { db, op, incoming, request } = fixture(t)
   const row = incoming()
   const picked = op('outbounds', { ...row, ...dest, version: 1, qty: 72 })
   assert.throws(() => op('reversals', { order: row.order, reason: '录入错误' }), /后续操作/)
-  const reversed = op('reversals', { order: picked.order, reason: '领错批次' })
+  const submitted = request('reversals', { order: picked.order, reason: '领错批次' })
+  assert.equal(submitted.status, 'pending')
+  assert.equal(inspect(db, row), undefined)
+  const [reversed] = op('decisions', { id: submitted.id, action: 'approve' }).receipts
   assert.equal(reversed.qty, 72)
   assert.equal(inspect(db, row).qty, 72)
   assert.throws(() => op('reversals', { order: picked.order, reason: '重复' }), /已红冲/)

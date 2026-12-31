@@ -1,11 +1,13 @@
 import { ref } from 'vue'
 
-export type Role = 'admin' | 'keeper' | 'reader'
+export type Role = string
 export interface User {
   id: number
   username: string
   displayName: string
   role: Role
+  roleName: string
+  permissions: string[]
 }
 export interface Product {
   id: number
@@ -32,6 +34,7 @@ export interface Location {
   capacity: number
   maxWeight: number
   active: boolean
+  note: string
   stack: string | null
 }
 export type StackStatus = '待包装' | '待检' | '暂停'
@@ -100,6 +103,21 @@ export interface Receipt {
   qty: number
 }
 export const user = ref<User | null>(null)
+export function can(permission: string) {
+  return user.value?.role === 'admin' || !!user.value?.permissions.includes(permission)
+}
+export const workflowAllowed = () =>
+  [
+    'applyInbound',
+    'applyOutbound',
+    'inbound',
+    'outbound',
+    'review',
+    'quality',
+    'workflowRead',
+    'reverse',
+    'stocktake'
+  ].some(can)
 let csrf = ''
 export function setSession(session: { user: User | null; csrf: string }) {
   user.value = session.user
@@ -112,6 +130,10 @@ const stockWrites = new Set([
   '/stocktakes',
   '/reversals',
   '/mix',
+  '/appends',
+  '/applications',
+  '/decisions',
+  '/inspections',
   '/stacks',
   '/products',
   '/locations'
@@ -139,5 +161,7 @@ export async function api<T>(path: string, body?: unknown, key?: string): Promis
   if (body !== undefined && stockWrites.has(path) && activeSession === csrf) {
     window.dispatchEvent(new Event('wms-change'))
   }
+  if (body !== undefined && path === '/readings' && activeSession === csrf)
+    window.dispatchEvent(new Event('wms-work'))
   return data as T
 }

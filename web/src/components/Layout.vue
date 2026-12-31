@@ -2,29 +2,19 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
-import { api, setSession, user } from '@/api'
-import {
-  demo,
-  dark,
-  roles,
-  refreshOverview,
-  overview,
-  overviewError,
-  emptyOverview,
-  errorText
-} from '@/model'
-import { pages } from '@/router'
+import { api, can, setSession, user, workflowAllowed } from '@/api'
+import { demo, dark, refreshOverview, overview, overviewError, emptyOverview, errorText } from '@/model'
+import { allowed, home, pages } from '@/router'
+import { refreshWork, workFeed, workError, mayReview } from '@/workflow'
 import Brand from './Brand.vue'
+import MendhaevGuide from './MendhaevGuide.vue'
+const guide = ref(false)
 
 const route = useRoute(),
   router = useRouter()
-const visible = computed(() =>
-  pages.filter(
-    (p) => (!p.write || user.value?.role !== 'reader') && (!p.admin || user.value?.role === 'admin')
-  )
-)
+const visible = computed(() => pages.filter((p) => allowed(p.access)))
 const groups = computed(() =>
-  ['工作台', '仓储作业', '库存查询', '基础资料', '系统管理']
+  ['工作台', '协同办公', '仓储作业', '库存查询', '基础资料', '系统管理']
     .map((name) => ({ name, items: visible.value.filter((p) => p.group === name) }))
     .filter((g) => g.items.length)
 )
@@ -42,12 +32,27 @@ const pwdDialog = ref(false),
   confirmPassword = ref('')
 const searchInput = ref<HTMLInputElement>()
 const changing = ref(false)
+const inspections = computed(
+  () =>
+    new Set(
+      overview.value.stacks.filter((row) => row.status === '待检' && row.qty > 0).map((row) => row.stack)
+    ).size
+)
 const warnings = computed(() => overview.value.warnings.length)
 const current = computed(() => visible.value.find((p) => p.path === route.path))
-const quick = computed(() =>
-  visible.value.filter((p) => !p.admin && p.path !== '/locations' && p.path !== '/products')
-)
+const quick = computed(() => {
+  const links = visible.value.filter((p) => !['系统管理', '基础资料'].includes(p.group))
+  if (links.length <= 10) return links
+  const primary = links.filter(
+    (p) => !['/apply', '/mine', '/messages', '/reports', '/warnings'].includes(p.path)
+  )
+  if (route.path !== '/login' && current.value && !primary.includes(current.value)) {
+    return [...primary.slice(0, 9), current.value]
+  }
+  return primary.slice(0, 10)
+})
 let timer: number
+let inboxTimer: number
 function go(path: string) {
   mobileMenu.value = false
   search.value = false
@@ -55,7 +60,7 @@ function go(path: string) {
 }
 function find() {
   if (matching.value.length) go(matching.value[0].path)
-  else if (term.value.trim()) {
+  else if (term.value.trim() && can('stockRead')) {
     search.value = false
     router.push({ path: '/inventory', query: { q: term.value.trim() } })
   }
@@ -67,9 +72,13 @@ function key(e: KeyboardEvent) {
   }
   if (e.key === 'Escape') mobileMenu.value = false
 }
+function reloadData() {
+  refreshOverview()
+  refreshWork()
+}
 function refresh() {
   revision.value++
-  refreshOverview()
+  reloadData()
 }
 async function logout() {
   try {
@@ -101,25 +110,31 @@ async function changePassword() {
   }
 }
 function onActive() {
-  if (!document.hidden) refreshOverview()
+  if (!document.hidden) reloadData()
 }
 onMounted(() => {
   window.addEventListener('keydown', key)
-  window.addEventListener('wms-change', refreshOverview)
+  window.addEventListener('wms-change', reloadData)
+  window.addEventListener('wms-work', refreshWork)
+  inboxTimer = window.setInterval(() => {
+    if (!document.hidden) refreshWork()
+  }, 15000)
   document.addEventListener('visibilitychange', onActive)
   timer = window.setInterval(onActive, 30000)
 })
 onUnmounted(() => {
   clearInterval(timer)
   window.removeEventListener('keydown', key)
-  window.removeEventListener('wms-change', refreshOverview)
+  window.removeEventListener('wms-change', reloadData)
+  window.removeEventListener('wms-work', refreshWork)
+  clearInterval(inboxTimer)
   document.removeEventListener('visibilitychange', onActive)
 })
 watch(
   () => route.path,
   () => {
     mobileMenu.value = false
-    refreshOverview()
+    reloadData()
   },
   { immediate: true }
 )
@@ -133,7 +148,7 @@ watch(search, () => {
       <button class="plain icon-btn mobile-toggle" aria-label="打开导航" @click="mobileMenu = !mobileMenu">
         <WIcon name="menu-2-line" :size="21" />
       </button>
-      <RouterLink class="home" to="/overview" aria-label="Mendhaev WMS 首页"><Brand /></RouterLink>
+      <RouterLink class="home" :to="home()" aria-label="Mendhaev WMS 首页"><Brand /></RouterLink>
       <nav class="art-mixed-menu" aria-label="业务分组">
         <el-dropdown v-for="g in groups" :key="g.name" :show-timeout="120" @command="go">
           <button
@@ -161,7 +176,24 @@ watch(search, () => {
         >
           <WIcon name="search-line" :size="20" />
         </button>
-        <button class="plain icon-btn" title="预警中心" aria-label="预警中心" @click="go('/warnings')">
+        <button
+          v-if="workflowAllowed()"
+          class="plain icon-btn"
+          aria-label="消息通知"
+          :title="workError || '消息通知 · 待办 ' + workFeed.pending + ' 项'"
+          @click="go('/messages')"
+        >
+          <el-badge :value="workFeed.unread" :hidden="!workFeed.unread" :max="99"
+            ><WIcon name="message-3-line" :size="20"
+          /></el-badge>
+        </button>
+        <button
+          v-if="can('stockRead')"
+          class="plain icon-btn"
+          title="预警中心"
+          aria-label="预警中心"
+          @click="go('/warnings')"
+        >
           <el-badge :is-dot="warnings > 0" :hidden="!warnings"
             ><WIcon name="notification-3-line" :size="20"
           /></el-badge>
@@ -181,11 +213,14 @@ watch(search, () => {
           </button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item disabled
-                >{{ user && roles[user.role] }} · {{ user?.username }}</el-dropdown-item
-              >
+              <el-dropdown-item disabled>{{ user?.roleName }} · {{ user?.username }}</el-dropdown-item>
               <el-dropdown-item
-                v-if="!demo || !['admin', 'reader', 'keeper'].includes(user?.username || '')"
+                v-if="
+                  !demo ||
+                  !['admin', 'reader', 'keeper', 'supervisor', 'quality', 'production', 'packing'].includes(
+                    user?.username || ''
+                  )
+                "
                 @click="pwdDialog = true"
                 ><WIcon name="lock-password-line" />修改密码</el-dropdown-item
               >
@@ -202,6 +237,7 @@ watch(search, () => {
         </el-dropdown>
       </div>
     </header>
+    <MendhaevGuide v-if="guide" @close="guide = false" />
     <aside class="layout-sidebar">
       <div class="menu-left">
         <el-menu class="el-menu-design" :default-active="route.path" @select="go">
@@ -212,7 +248,12 @@ watch(search, () => {
             :title="p.title"
           >
             <span class="menu-icon"><WIcon :name="p.icon" :size="expanded ? 19 : 22" /></span>
-            <span class="menu-name">{{ p.title }}</span>
+            <span class="menu-name"
+              >{{ p.title
+              }}<b class="mendhaev-pending" v-if="p.path === '/workflows' && workFeed.pending">{{
+                workFeed.pending
+              }}</b></span
+            >
           </el-menu-item>
         </el-menu>
       </div>
@@ -234,8 +275,28 @@ watch(search, () => {
           </button>
           <span>{{ route.meta.group }}</span><WIcon name="arrow-right-s-line" :size="15" />
           <h1>{{ current?.title }}</h1>
+          <button
+            class="plain icon-btn"
+            type="button"
+            title="操作说明与名词解释"
+            aria-label="操作说明"
+            @click="guide = true"
+          >
+            <WIcon name="question-line" :size="16" />
+          </button>
         </div>
         <div class="row site-state">
+          <button
+            v-if="can('quality') && inspections"
+            class="plain link mendhaev-todo"
+            @click="go('/quality')"
+          >
+            <WIcon name="shield-check-line" :size="15" />待检 {{ inspections }} 垛
+          </button>
+          <button v-if="mayReview" class="plain link mendhaev-todo" @click="go('/workflows?view=pending')">
+            <WIcon name="todo-line" :size="15" />待办 {{ workFeed.pending }}
+          </button>
+          <span class="mendhaev-role">{{ user?.roleName }}</span>
           <span v-if="demo" class="local">本机演示</span
           ><span class="place"><WIcon name="map-pin-2-line" :size="15" /> 待包装半成品暂存区</span>
         </div>
@@ -270,7 +331,7 @@ watch(search, () => {
       <el-input
         v-model="term"
         ref="searchInput"
-        placeholder="输入页面名称、堆垛号、批次或库位"
+        :placeholder="can('stockRead') ? '输入页面名称、堆垛号、批次或库位' : '搜索页面名称'"
         clearable
         @keyup.enter="find"
       >
@@ -280,7 +341,7 @@ watch(search, () => {
         <button v-for="p in matching" :key="p.path" class="plain choice" @click="go(p.path)">
           <WIcon :name="p.icon" />{{ p.title }}<small>{{ p.group }}</small>
         </button>
-        <button v-if="!matching.length" class="plain choice" @click="find">
+        <button v-if="!matching.length && can('stockRead')" class="plain choice" @click="find">
           <WIcon name="stack-line" />在堆垛台账中查找“{{ term }}”
         </button>
       </div>
@@ -655,6 +716,49 @@ h1 {
 }
 @media (max-width: 370px) {
   .home :deep(.brand strong span) {
+    display: none;
+  }
+}
+.mendhaev-todo {
+  font-size: 13px;
+}
+.workbench:not(.expanded) .mendhaev-pending {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+}
+.mendhaev-pending {
+  display: inline-block;
+  background: var(--el-color-danger);
+  border-radius: 10px;
+  color: white;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 16px;
+  margin-left: 3px;
+}
+@media (min-width: 1001px) {
+  .workbench:not(.expanded) .layout-sidebar .el-menu-design {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    .el-menu-item {
+      flex: 0 1 66px;
+      min-height: 44px;
+    }
+  }
+}
+@media (min-width: 1001px) and (max-width: 1280px) {
+  .art-header-bar {
+    gap: 15px;
+  }
+  .art-mixed-menu {
+    gap: 14px;
+  }
+}
+@media (max-width: 680px) {
+  .mendhaev-role,
+  .mendhaev-todo {
     display: none;
   }
 }
