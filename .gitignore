@@ -1,0 +1,57 @@
+# Public repository in a workspace that also contains private course material.
+# Only these root files are public. Review new project paths before allowing them.
+/*
+!/.gitignore
+!/README.md
+
+# Keep these exclusions below any future project directory allowlist.
+**/.env*
+**/.keys/
+**/.ssh/
+**/.aws/
+**/.npmrc
+**/.netrc
+**/.git-credentials
+**/secrets/
+**/credentials*.json
+**/service-account*.json
+**/id_rsa*
+**/id_ed25519*
+**/id_ecdsa*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.crt
+**/*.cer
+**/*.kdbx
+**/*.htpasswd
+**/server-handover*
+**/*.local.*
+
+# Private documents, exports, local data and backups
+**/*.pdf
+**/*.docx
+**/*.xlsx
+**/*.csv
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/*.dump
+**/*.bak
+**/*.log
+**/backups/
+**/uploads/
+**/exports/
+
+# Generated files and development tools
+**/node_modules/
+**/dist/
+**/coverage/
+**/.venv/
+**/__pycache__/
+**/.idea/
+**/.vscode/
+**/.DS_Store
+**/Thumbs.db
