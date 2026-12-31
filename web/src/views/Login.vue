@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { api, setSession, type User, type Role } from '@/api'
-import { dark, demo, errorText } from '@/model'
+import { api, setSession, syncMode, type Session, type Role } from '@/api'
+import { dark, demoEnabled, localDemo, errorText } from '@/model'
 import Brand from '@/components/Brand.vue'
 import { safeDestination } from '@/router'
 const router = useRouter(),
@@ -16,11 +16,12 @@ const examples = [
   { role: 'keeper', label: '库管员', icon: 'archive-2-line' },
   { role: 'admin', label: '管理员', icon: 'admin-line' },
   { role: 'reader', label: '只读用户', icon: 'eye-line' },
-  { role: 'production', label: '生产车间', icon: 'factory-line' },
+  { role: 'production', label: '生产车间', icon: 'tools-line' },
   { role: 'packing', label: '包装车间', icon: 'archive-line' },
   { role: 'quality', label: '质检员', icon: 'shield-check-line' },
   { role: 'supervisor', label: '仓库主管', icon: 'user-star-line' }
 ] as const
+onMounted(syncMode)
 async function signIn(role?: Role) {
   if (busy.value) return
   error.value = ''
@@ -30,7 +31,7 @@ async function signIn(role?: Role) {
   }
   busy.value = role || 'login'
   try {
-    const data = await api<{ user: User; csrf: string }>(
+    const data = await api<Session>(
       '/login',
       role ? { demoRole: role } : { username: username.value, password: password.value }
     )
@@ -42,6 +43,7 @@ async function signIn(role?: Role) {
     await router.replace(safeDestination(route.query.next))
   } catch (e) {
     error.value = errorText(e)
+    if (role) void syncMode()
   } finally {
     busy.value = ''
   }
@@ -71,7 +73,11 @@ async function signIn(role?: Role) {
       <div class="auth-right-wrap">
         <div class="mobile-wordmark"><Brand /></div>
         <h2>登录系统</h2>
-        <p class="sub">使用你的仓储管理账号登录</p>
+        <p class="sub">
+          {{
+            demoEnabled && !localDemo ? '使用正式账号登录，或在下方选择演示岗位' : '使用你的仓储管理账号登录'
+          }}
+        </p>
         <el-form label-position="top" @submit.prevent="signIn()">
           <el-form-item label="账号">
             <el-input
@@ -109,8 +115,8 @@ async function signIn(role?: Role) {
             >登 录</el-button
           >
         </el-form>
-        <template v-if="demo">
-          <el-divider>本机演示 · 选择角色进入</el-divider>
+        <template v-if="demoEnabled">
+          <el-divider>{{ localDemo ? '本机演示' : '演示模式' }} · 选择岗位免密进入</el-divider>
           <div class="examples">
             <el-button
               v-for="item in examples"
@@ -121,6 +127,9 @@ async function signIn(role?: Role) {
               <WIcon :name="item.icon" :size="16" /><span>{{ item.label }}</span>
             </el-button>
           </div>
+          <p v-if="!localDemo" class="mendhaev-demo-note">
+            所有人共用练习数据，请勿填写真实信息。<br />关闭演示后，练习记录会清空。
+          </p>
         </template>
       </div>
     </section>
@@ -200,6 +209,13 @@ h2 {
   margin-top: 17px;
   font-size: 16px;
 }
+.mendhaev-demo-note {
+  color: var(--art-gray-600);
+  margin-top: 12px;
+  text-align: center;
+  line-height: 1.5;
+  font-size: 12px;
+}
 .examples {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -237,7 +253,10 @@ h2 {
 .mobile-wordmark {
   display: none;
 }
-@media (min-width: 981px) and (max-height: 700px) {
+@media (min-width: 981px) and (max-height: 740px) {
+  .mendhaev-demo-note {
+    margin-top: 7px;
+  }
   .intro {
     padding-block: 68px 32px;
   }

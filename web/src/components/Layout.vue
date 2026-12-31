@@ -3,11 +3,22 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { api, can, setSession, user, workflowAllowed } from '@/api'
-import { demo, dark, refreshOverview, overview, overviewError, emptyOverview, errorText } from '@/model'
+import {
+  demo,
+  demoEnabled,
+  localDemo,
+  dark,
+  refreshOverview,
+  overview,
+  overviewError,
+  emptyOverview,
+  errorText
+} from '@/model'
 import { allowed, home, pages } from '@/router'
 import { refreshWork, workFeed, workError, mayReview } from '@/workflow'
 import Brand from './Brand.vue'
 import MendhaevGuide from './MendhaevGuide.vue'
+import MendhaevAccount from './MendhaevAccount.vue'
 const guide = ref(false)
 
 const route = useRoute(),
@@ -26,12 +37,8 @@ const matching = computed(() =>
   visible.value.filter((p) => p.title.includes(term.value.trim()) || p.group.includes(term.value.trim()))
 )
 const revision = ref(0)
-const pwdDialog = ref(false),
-  oldPassword = ref(''),
-  newPassword = ref(''),
-  confirmPassword = ref('')
+const accountDialog = ref(false)
 const searchInput = ref<HTMLInputElement>()
-const changing = ref(false)
 const inspections = computed(
   () =>
     new Set(
@@ -80,33 +87,17 @@ function refresh() {
   revision.value++
   reloadData()
 }
+async function returnToLogin() {
+  setSession({ user: null, csrf: '' })
+  overview.value = emptyOverview
+  await router.replace('/login')
+}
 async function logout() {
   try {
     await api('/logout', {})
-    setSession({ user: null, csrf: '' })
-    overview.value = emptyOverview
-    await router.replace('/login')
+    await returnToLogin()
   } catch (e) {
     ElMessage.error(errorText(e))
-  }
-}
-async function changePassword() {
-  if (newPassword.value.length < 10 || newPassword.value !== confirmPassword.value) {
-    ElMessage.warning('新密码至少 10 位，两次输入须一致')
-    return
-  }
-  changing.value = true
-  try {
-    await api('/password', { oldPassword: oldPassword.value, password: newPassword.value })
-    pwdDialog.value = false
-    setSession({ user: null, csrf: '' })
-    overview.value = emptyOverview
-    ElMessage.success('密码已修改，请重新登录')
-    await router.replace('/login')
-  } catch (e) {
-    ElMessage.error(errorText(e))
-  } finally {
-    changing.value = false
   }
 }
 function onActive() {
@@ -214,15 +205,8 @@ watch(search, () => {
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item disabled>{{ user?.roleName }} · {{ user?.username }}</el-dropdown-item>
-              <el-dropdown-item
-                v-if="
-                  !demo ||
-                  !['admin', 'reader', 'keeper', 'supervisor', 'quality', 'production', 'packing'].includes(
-                    user?.username || ''
-                  )
-                "
-                @click="pwdDialog = true"
-                ><WIcon name="lock-password-line" />修改密码</el-dropdown-item
+              <el-dropdown-item @click="accountDialog = true"
+                ><WIcon name="lock-password-line" />账户设置</el-dropdown-item
               >
               <el-dropdown-item @click="dark = !dark"
                 ><WIcon :name="dark ? 'sun-line' : 'moon-line'" />{{
@@ -297,8 +281,10 @@ watch(search, () => {
             <WIcon name="todo-line" :size="15" />待办 {{ workFeed.pending }}
           </button>
           <span class="mendhaev-role">{{ user?.roleName }}</span>
-          <span v-if="demo" class="local">本机演示</span
-          ><span class="place"><WIcon name="map-pin-2-line" :size="15" /> 待包装半成品暂存区</span>
+          <span v-if="localDemo || demo || demoEnabled" class="local">{{
+            localDemo ? '本机演示' : demo ? '演示模式' : '正式账号'
+          }}</span>
+          <span class="place"><WIcon name="map-pin-2-line" :size="15" /> 待包装半成品暂存区</span>
         </div>
       </div>
       <el-alert
@@ -346,35 +332,12 @@ watch(search, () => {
         </button>
       </div>
     </el-dialog>
-    <el-dialog
-      v-model="pwdDialog"
-      width="450px"
-      title="修改密码"
-      @closed="oldPassword = newPassword = confirmPassword = ''"
-    >
-      <el-form label-position="top" @submit.prevent="changePassword">
-        <el-form-item label="当前密码"
-          ><el-input v-model="oldPassword" type="password" show-password autocomplete="current-password"
-        /></el-form-item>
-        <el-form-item label="新密码"
-          ><el-input
-            v-model="newPassword"
-            type="password"
-            show-password
-            placeholder="至少 10 位"
-            autocomplete="new-password"
-        /></el-form-item>
-        <el-form-item label="确认新密码"
-          ><el-input v-model="confirmPassword" type="password" show-password autocomplete="new-password"
-        /></el-form-item>
-      </el-form>
-      <template #footer
-        ><el-button @click="pwdDialog = false">取消</el-button
-        ><el-button type="primary" :loading="changing" @click="changePassword"
-          >保存并重新登录</el-button
-        ></template
-      >
-    </el-dialog>
+    <MendhaevAccount
+      v-if="accountDialog"
+      @closed="accountDialog = false"
+      @changed="returnToLogin"
+      @logout="logout"
+    />
   </div>
 </template>
 <style scoped lang="scss">

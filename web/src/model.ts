@@ -1,6 +1,6 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { api, user, can, type Location, type Product, type Stack } from './api'
-export const demo = ref(false)
+export { demo, demoEnabled, localDemo } from './api'
 export const dark = ref(localStorage.getItem('mendhaev-wms-theme') === 'dark')
 export const editor = computed(() => can('catalog'))
 export const fmt = (v: number) => v.toLocaleString('zh-CN')

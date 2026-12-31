@@ -102,7 +102,17 @@ export interface Receipt {
   batch: string
   qty: number
 }
+export interface Session {
+  user: User | null
+  csrf: string
+  demo: boolean
+  demoEnabled: boolean
+  localDemo: boolean
+}
 export const user = ref<User | null>(null)
+export const demo = ref(false)
+export const demoEnabled = ref(false)
+export const localDemo = ref(false)
 export function can(permission: string) {
   return user.value?.role === 'admin' || !!user.value?.permissions.includes(permission)
 }
@@ -119,9 +129,57 @@ export const workflowAllowed = () =>
     'stocktake'
   ].some(can)
 let csrf = ''
-export function setSession(session: { user: User | null; csrf: string }) {
+let legacyPreview = false
+export function setSession(session: Session | { user: null; csrf: '' }) {
+  demo.value = 'demo' in session && session.demo
+  if ('demo' in session) {
+    // 本机旧版预览在更新静态页面后可能还在运行，原来的 demo 同时表示快捷入口和本机库。
+    legacyPreview =
+      session.demo &&
+      session.localDemo === undefined &&
+      ['localhost', '127.0.0.1'].includes(location.hostname)
+    demoEnabled.value = session.demoEnabled ?? legacyPreview
+    localDemo.value = session.localDemo ?? legacyPreview
+  }
   user.value = session.user
   csrf = session.csrf
+}
+
+export async function resetAccountPassword(id: number, password: string) {
+  if (legacyPreview) {
+    const accounts = await api<(User & { active: boolean })[]>('/users')
+    const target = accounts.find((u) => u.id === id)
+    if (!target) throw new Error('账号不存在')
+    return api('/users', {
+      id,
+      displayName: target.displayName,
+      role: target.role,
+      active: target.active,
+      password
+    })
+  }
+  return api('/reset-password', { id, password })
+}
+
+// 登录页及演示中的旧标签页应及时反映管理员在另一台电脑上的切换。
+let checking = false
+export async function syncMode() {
+  if (checking || document.hidden || localDemo.value) return
+  const active = csrf
+  checking = true
+  try {
+    const state = await api<Session>('/session')
+    if (active !== csrf) return
+    demoEnabled.value = state.demoEnabled
+    if (user.value && (!state.user || state.csrf !== active)) {
+      setSession({ user: null, csrf: '' })
+      window.dispatchEvent(new Event('session-ended'))
+    }
+  } catch {
+    // 临时掉线时保留已填写的表单，服务端会再次核验每次登录和操作。
+  } finally {
+    checking = false
+  }
 }
 export const newKey = () => crypto.randomUUID()
 const stockWrites = new Set([

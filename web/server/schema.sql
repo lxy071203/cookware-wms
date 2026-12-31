@@ -13,6 +13,12 @@ CREATE TABLE IF NOT EXISTS account (
   createdAt TEXT NOT NULL DEFAULT (datetime('now','+8 hours')), lastLoginAt TEXT NOT NULL DEFAULT '',
   active INTEGER NOT NULL DEFAULT 1 CHECK(active IN(0,1))
 ) STRICT;
+-- 全站只持久化演示开关。访客账号、登录、库存和日志始终留在独立的练习库。
+CREATE TABLE IF NOT EXISTS demo_setting (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  enabled INTEGER NOT NULL CHECK(enabled IN (0,1))
+) STRICT;
+INSERT INTO demo_setting(id,enabled) VALUES(1,0) ON CONFLICT(id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS session (
   id TEXT PRIMARY KEY, userId INTEGER NOT NULL REFERENCES account(id),
   csrf TEXT NOT NULL, expires INTEGER NOT NULL

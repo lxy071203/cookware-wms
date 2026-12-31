@@ -58,7 +58,7 @@ function show(row: Log) {
 function color(label: string) {
   if (label === '单据红冲') return 'danger'
   if (label === '生产转入') return 'success'
-  if (label === '盘点调整' || label === '修改密码') return 'warning'
+  if (['盘点调整', '修改密码', '重置密码', '开启演示模式', '关闭演示模式'].includes(label)) return 'warning'
   if (label === '登录' || label === '退出') return 'info'
   return 'primary'
 }

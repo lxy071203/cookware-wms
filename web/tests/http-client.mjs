@@ -18,6 +18,7 @@ export async function setup(t, roles = []) {
   await once(server, 'listening')
   t.after(() => {
     server.close()
+    app.locals.closeDemo()
     db.close()
   })
   const origin = 'http://127.0.0.1:' + server.address().port
@@ -46,5 +47,5 @@ export async function setup(t, roles = []) {
     assert.equal(auth.data.user.role, role)
     return call
   }
-  return { client, login, db }
+  return { client, login, db, keys }
 }
