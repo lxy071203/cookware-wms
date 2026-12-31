@@ -33,6 +33,7 @@ http.listen(port, '127.0.0.1', () =>
 )
 function shutdown() {
   http.close(() => {
+    app.locals.closeDemo()
     db.close()
     process.exit(0)
   })

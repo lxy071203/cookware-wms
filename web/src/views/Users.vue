@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { api, user, type User, type Role } from '@/api'
-import { errorText, useList } from '@/model'
+import { api, resetAccountPassword, user, type User, type Role } from '@/api'
+import { demo, localDemo, errorText, useList } from '@/model'
 import { useRoles } from '@/access'
 
 type Account = Pick<User, 'id' | 'username' | 'displayName' | 'role'> & {
@@ -50,6 +50,11 @@ const repeat = ref('')
 const empty = (): Account => ({ id: 0, username: '', displayName: '', role: 'reader', active: true })
 const draft = reactive<Account>(empty())
 const editingSelf = computed(() => user.value?.id === draft.id)
+const presetNames = new Set(['admin', 'keeper', 'reader', 'supervisor', 'quality', 'production', 'packing'])
+function protectedAccount(row: Account) {
+  return demo.value && !localDemo.value && !!row.id && presetNames.has(row.username)
+}
+const locked = computed(() => editingSelf.value || protectedAccount(draft))
 const before = computed(() => rows.value.find((row) => row.id === draft.id))
 const title = computed(() => ({ new: '新增用户', edit: '编辑用户', reset: '重置密码' })[mode.value])
 const validation = computed(() => {
@@ -89,16 +94,20 @@ async function save() {
   if (saveError.value) return
   saving.value = true
   try {
-    const body = {
-      id: draft.id || undefined,
-      username: draft.username.trim(),
-      displayName: draft.displayName.trim(),
-      role: draft.role,
-      active: draft.active,
-      ...(mode.value === 'edit' ? {} : { password: password.value })
+    if (mode.value === 'reset') {
+      await resetAccountPassword(draft.id, password.value)
+    } else {
+      const body = {
+        id: draft.id || undefined,
+        username: draft.username.trim(),
+        displayName: draft.displayName.trim(),
+        role: draft.role,
+        active: draft.active,
+        ...(mode.value === 'new' ? { password: password.value } : {})
+      }
+      await api('/users', body)
+      if (editingSelf.value && user.value) user.value.displayName = body.displayName
     }
-    await api('/users', body)
-    if (editingSelf.value && user.value) user.value.displayName = body.displayName
     clearDialog()
     visible.value = false
     ElMessage.success(mode.value === 'reset' ? '密码已重置' : '用户信息已保存')
@@ -112,7 +121,8 @@ async function save() {
   }
 }
 async function toggle(row: Account) {
-  if (row.id === user.value?.id || saving.value || user.value?.role !== 'admin') return
+  if (row.id === user.value?.id || protectedAccount(row) || saving.value || user.value?.role !== 'admin')
+    return
   const action = row.active ? '停用' : '启用'
   const message = row.active ? '停用后，该账号会退出登录并暂停访问系统。' : '启用后，该账号可以重新登录。'
   try {
@@ -167,6 +177,9 @@ async function toggle(row: Account) {
           </el-button>
         </div>
       </header>
+      <p v-if="demo && !localDemo" class="muted hint">
+        为保留七个岗位的快捷登录，预设账号只能改名或修改密码。新增账号可更换角色、启用或停用。
+      </p>
       <el-alert
         v-if="error || rolesError"
         :title="error || rolesError"
@@ -218,7 +231,8 @@ async function toggle(row: Account) {
                 <el-button
                   :type="row.active ? 'danger' : 'primary'"
                   link
-                  :disabled="saving || loading"
+                  :disabled="saving || loading || protectedAccount(row)"
+                  :title="protectedAccount(row) ? '预设演示账号需保持启用' : undefined"
                   @click="toggle(row)"
                 >
                   {{ row.active ? '停用' : '启用' }}
@@ -268,21 +282,25 @@ async function toggle(row: Account) {
         </el-form-item>
         <div v-if="mode !== 'reset'" class="form-pair">
           <el-form-item label="角色" required>
-            <el-select v-model="draft.role" :disabled="editingSelf">
+            <el-select v-model="draft.role" :disabled="locked">
               <el-option v-for="(name, key) in roles" :key="key" :label="name" :value="key" />
             </el-select>
           </el-form-item>
           <el-form-item label="状态" required>
             <el-switch
               v-model="draft.active"
-              :disabled="editingSelf"
+              :disabled="locked"
               :active-text="draft.active ? '已启用' : '已停用'"
             />
           </el-form-item>
         </div>
         <div v-if="mode !== 'reset'" class="muted hint">
           {{
-            editingSelf ? '当前账号仅可修改姓名。请在个人菜单修改自己的密码。' : roleDescription[draft.role]
+            editingSelf
+              ? '当前账号仅可修改姓名。请在右上角的账户设置中修改自己的密码。'
+              : protectedAccount(draft)
+                ? '预设演示账号需保留原岗位和启用状态，您可以修改姓名。'
+                : roleDescription[draft.role]
           }}
         </div>
         <el-alert
@@ -292,7 +310,10 @@ async function toggle(row: Account) {
           :closable="false"
           :title="
             mode === 'reset'
-              ? '重置 ' + draft.username + ' 的密码后，该用户需重新登录。'
+              ? '重置 ' +
+                draft.username +
+                ' 的密码后，该用户需重新登录。' +
+                (demo || localDemo ? '仅影响练习账号，请勿使用真实密码。' : '')
               : '该用户当前的登录会话将失效。'
           "
         />

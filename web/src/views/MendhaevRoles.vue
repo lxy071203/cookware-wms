@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api'
 import { useRoles, type RoleInfo } from '@/access'
-import { errorText } from '@/model'
+import { demo, localDemo, errorText } from '@/model'
 const { list, grantNames, loading, error, reload } = useRoles()
 const editing = ref<RoleInfo>()
 const draft = reactive({ code: '', name: '', permissions: [] as string[] })
@@ -109,7 +109,12 @@ async function save() {
       >
     </el-table>
     <p class="muted mendhaev-foot">
-      每个账号分配一个角色。系统管理员和只读用户受保护。账号管理、角色配置、操作日志与最终红冲仅限系统管理员。
+      <template v-if="demo && !localDemo"
+        >七个演示岗位的权限受保护。可通过“复制新建”练习配置自定义角色。</template
+      >
+      <template v-else
+        >每个账号分配一个角色。系统管理员和只读用户受保护。账号管理、角色配置、操作日志与最终红冲仅限系统管理员。</template
+      >
     </p>
   </section>
   <el-drawer

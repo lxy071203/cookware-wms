@@ -7,7 +7,7 @@ import './styles.scss'
 import App from './App.vue'
 import WIcon from './components/WIcon.vue'
 import StackManage from './components/StackManage.vue'
-import { api, setSession, type User } from './api'
+import { api, setSession, syncMode, type Session, user } from './api'
 import { demo, dark, overview, emptyOverview } from './model'
 import { router } from './router'
 
@@ -28,9 +28,7 @@ window.addEventListener('session-ended', () => {
 })
 async function start() {
   try {
-    const session = await api<{ user: User | null; csrf: string; demo: boolean }>('/session')
-    setSession(session)
-    demo.value = session.demo
+    setSession(await api<Session>('/session'))
   } catch {
     const root = document.getElementById('app')!
     root.textContent = '无法连接库存服务，请检查服务是否启动。'
@@ -46,5 +44,11 @@ async function start() {
   app.use(ElementPlus, { locale: zhCn }).use(router)
   await router.isReady()
   app.mount('#app')
+  const refreshMode = () => {
+    if (!user.value || demo.value || user.value.role === 'admin') void syncMode()
+  }
+  window.addEventListener('focus', refreshMode)
+  document.addEventListener('visibilitychange', refreshMode)
+  window.setInterval(refreshMode, 6000)
 }
 start()

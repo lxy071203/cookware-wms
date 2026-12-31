@@ -133,6 +133,17 @@ function newPassword(raw) {
   )
   return hashPassword(raw)
 }
+function resetPassword(db, who, b) {
+  requireAdmin(who)
+  const id = num(b.id, '账号 ID')
+  requireThat(id !== who.id, '请用当前密码修改本人的密码')
+  const target = db.prepare('SELECT username FROM account WHERE id=?').get(id)
+  requireThat(target, '账号不存在', 404)
+  // 此路径不接收姓名、角色或启用状态，避免用旧表单覆盖其他修改。
+  db.prepare('UPDATE account SET passwordHash=? WHERE id=?').run(newPassword(b.password), id)
+  db.prepare('DELETE FROM session WHERE userId=?').run(id)
+  audit(db, who, '重置密码', target.username)
+}
 function changeUser(db, who, b) {
   const role = str(b.role, '角色编码', 32)
   requireThat(db.prepare('SELECT 1 FROM access_role WHERE code=?').get(role), '角色不存在')
@@ -176,10 +187,14 @@ function changeUser(db, who, b) {
 }
 export function manage(db, who, action, b) {
   return atomic(db, () => {
-    if (action === 'password') {
+    if (action === 'reset-password') {
+      resetPassword(db, who, b)
+    } else if (action === 'password') {
       const current = db.prepare('SELECT * FROM account WHERE id=?').get(who.id)
       requireThat(
-        typeof b.oldPassword === 'string' && matchPassword(b.oldPassword, current.passwordHash),
+        typeof b.oldPassword === 'string' &&
+          b.oldPassword.length <= 128 &&
+          matchPassword(b.oldPassword, current.passwordHash),
         '当前密码不正确'
       )
       db.prepare('UPDATE account SET passwordHash=? WHERE id=?').run(newPassword(b.password), who.id)

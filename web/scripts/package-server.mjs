@@ -29,6 +29,7 @@ const files = [
   'tests/persistence.test.mjs',
   'tests/workflow.test.mjs',
   'tests/access.test.mjs',
+  'tests/account.test.mjs',
   ...dirs
 ]
 for (const required of [
