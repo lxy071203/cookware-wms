@@ -295,7 +295,7 @@ async function confirm() {
         <el-form-item label="隔层材料" required>
           <el-select
             v-model="form.separator"
-            placeholder="选择或输入隔层材料及颜色"
+            placeholder="选择或输入材料和颜色"
             filterable
             allow-create
             default-first-option

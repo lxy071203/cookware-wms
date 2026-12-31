@@ -302,7 +302,7 @@ const stateByLocation = computed(() => {
           /></RouterLink>
         </header>
         <el-empty v-if="!alerts.length" description="暂无预警" :image-size="88" />
-        <div v-else class="warnings">
+        <div v-else class="warnings" :class="{ 'many-warnings': alerts.length > 6 }">
           <button
             v-for="a in alerts"
             :key="a.name"
@@ -569,6 +569,13 @@ html.dark .cell {
 .warning:last-child {
   border: 0;
 }
+@media (min-width: 1001px) {
+  .many-warnings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+}
 .bullet {
   width: 7px;
   height: 7px;
@@ -699,6 +706,78 @@ html.dark .cell {
   }
   .distribution {
     grid-template-columns: minmax(0, 1fr) minmax(130px, 0.9fr);
+  }
+}
+@media (min-width: 1001px) and (max-height: 700px) {
+  .desktop-overview {
+    --gap: 8px;
+  }
+  .stat {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 6px;
+    padding: 9px 14px;
+  }
+  .stat-icon {
+    display: none;
+  }
+  .value {
+    grid-area: 1 / 2 / 3 / 3;
+    font-size: 25px;
+    margin: 0;
+  }
+  .panel-title {
+    margin-bottom: 4px;
+  }
+  .zone {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+  }
+  .zone > div:first-child {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-bottom: 0;
+    gap: 4px;
+  }
+  .cell {
+    padding-block: 5px;
+  }
+  .legend {
+    margin-top: 6px;
+  }
+  .donut {
+    height: clamp(124px, 21vh, 145px);
+  }
+  .center b {
+    font-size: 21px;
+  }
+  .band {
+    min-height: 29px;
+  }
+  .aging-tip {
+    padding: 4px 10px;
+  }
+  .trend {
+    height: clamp(150px, 25vh, 174px);
+  }
+}
+@media (min-width: 1001px) and (max-height: 624px) {
+  .stat {
+    padding-block: 6px;
+  }
+  .zone {
+    padding-block: 5px;
+  }
+  .warning {
+    min-height: 24px;
+    padding-block: 1px;
+  }
+  .timestamp {
+    line-height: 1.25;
   }
 }
 @media (max-width: 980px) {

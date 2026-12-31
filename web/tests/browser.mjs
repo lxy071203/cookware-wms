@@ -56,7 +56,20 @@ async function fill(name, value) {
 }
 async function confirm(action, kind, qty) {
   await click('确认' + action)
-  await page.getByRole('dialog').getByText('确认过账', { exact: true }).click()
+  const confirmButton = page.getByRole('dialog').getByRole('button', { name: '确认过账', exact: true })
+  await confirmButton.waitFor()
+  await confirmButton.evaluate(async (button) => {
+    const dialog = button.closest('[role="dialog"]')
+    await Promise.allSettled(dialog.getAnimations({ subtree: true }).map((a) => a.finished))
+  })
+  assert.ok(
+    await confirmButton.evaluate((button) => {
+      const box = button.getBoundingClientRect()
+      return box.top >= 0 && box.bottom <= innerHeight
+    }),
+    action + '过账按钮超出当前窗口'
+  )
+  await confirmButton.click()
   await page.getByText(action + '已过账', { exact: true }).waitFor()
   const txn = transactions(db)[0]
   assert.equal(txn.kind, kind)
@@ -107,6 +120,7 @@ try {
   await page.emulateMedia({ media: 'screen' })
   await shot('label')
   console.log('登录、明暗主题、看板下钻、双向定位、二维码和打印检查通过')
+  await page.setViewportSize({ width: 1280, height: 600 })
   await go('/inbound?location=A1-01-04-01&product=BZP-JG-0001')
   await fill('填写前道工序或车间', '冲压')
   await page.locator('.el-form-item').filter({ hasText: '隔层材料' }).locator('.el-select').first().click()
@@ -146,6 +160,7 @@ try {
   await page.getByText('4 条', { exact: true }).waitFor()
   await shot('transactions')
   console.log('转入 72 → 领用后 55 → 盘点 53 → 整垛清零，四笔流水通过')
+  await page.setViewportSize({ width: 1440, height: 940 })
   for (const name of ['users', 'logs', 'reports', 'map', 'inventory', 'products', 'locations', 'warnings']) {
     await go('/' + name)
     await page.locator('.panel,.wh-card').first().waitFor()

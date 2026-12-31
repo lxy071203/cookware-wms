@@ -126,7 +126,7 @@ watch(
         ><WIcon name="stack-line" />堆垛台账</el-button
       >
     </section>
-    <section class="art-card panel">
+    <section class="art-card panel plan-panel">
       <header class="panel-title">
         <div class="row">
           <h2>待包装半成品暂存区</h2>
@@ -526,6 +526,75 @@ h3 {
   }
   .disclaimer {
     margin-top: 5px;
+  }
+}
+@media (min-width: 1001px) and (max-width: 1239px) {
+  .plan {
+    padding-inline: 9px;
+  }
+  .slot {
+    padding-inline: 4px;
+  }
+  .filters-row > .el-input {
+    width: 270px;
+  }
+  .filters-row > .el-select {
+    width: 135px;
+  }
+}
+@media (min-width: 1001px) and (max-height: 700px) {
+  .filters-row {
+    padding-block: 5px;
+  }
+  .plan-panel {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .panel-title,
+  .legend,
+  .disclaimer {
+    margin: 0;
+  }
+  .panel-title > .muted {
+    display: none;
+  }
+  .legend {
+    justify-content: flex-end;
+    gap: 4px clamp(4px, 0.65vw, 12px);
+  }
+  .key {
+    padding-inline: 4px;
+  }
+  .plan-scroll,
+  .disclaimer,
+  .plan-panel > :deep(.el-empty) {
+    grid-column: 1 / -1;
+  }
+  .aisle {
+    height: 22px;
+  }
+  .blocks {
+    row-gap: 12px;
+  }
+  .zone {
+    padding-block: 3px 9px;
+  }
+  .zone header {
+    margin-bottom: 2px;
+  }
+  .slot-grid {
+    gap: 4px;
+  }
+  .slot {
+    padding-block: 2px;
+    min-height: clamp(66px, calc((100dvh - 320px) / 4), 76px);
+    gap: 0;
+    justify-content: space-evenly;
+  }
+  .slot b {
+    line-height: 16px;
   }
 }
 </style>

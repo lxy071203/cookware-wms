@@ -29,10 +29,10 @@ page.on('console', (m) => {
   if (m.type() === 'error') issues.push(m.text())
 })
 page.setDefaultTimeout(8000)
-const shot = async (name) => {
+const shot = async (name, prefix = 'pc') => {
   if (process.env.QA_DIR)
     await page.screenshot({
-      path: join(process.env.QA_DIR, 'pc-' + page.viewportSize().width + '-' + name + '.png'),
+      path: join(process.env.QA_DIR, prefix + '-' + page.viewportSize().width + '-' + name + '.png'),
       animations: 'disabled'
     })
 }
@@ -41,6 +41,10 @@ try {
   await page.locator('input[type="password"]').waitFor()
   assert.equal(await page.getByText('库管员', { exact: true }).count(), 0)
   await shot('login')
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.locator('.signin').waitFor()
+  assert.ok(await page.locator('.signin').evaluate((b) => b.getBoundingClientRect().bottom <= innerHeight))
+  await shot('login', 'window')
   await page.locator('input').first().fill('admin')
   await page.locator('input[type="password"]').fill(password)
   await page.locator('button.el-button--primary').click()
@@ -49,7 +53,12 @@ try {
     [1366, 768],
     [1440, 900],
     [1920, 1080],
-    [1280, 720]
+    [1280, 720],
+    // 扣除浏览器工具栏和任务栏，覆盖常见笔记本窗口及系统显示缩放。
+    [1366, 625],
+    [1280, 600],
+    [1152, 648],
+    [1536, 735]
   ]) {
     await page.setViewportSize({ width, height })
     for (const [name, query, ready] of [
@@ -68,37 +77,49 @@ try {
         const overflow = (s) =>
           Math.max(0, ...Array.from(document.querySelectorAll(s), (e) => e.scrollWidth - e.clientWidth))
         const bottom = (s) => Math.round($(s)?.getBoundingClientRect().bottom || 0)
+        const menu = $('.menu-left')
         return {
           height: document.documentElement.scrollHeight,
-          desktop: !!$('.layout-sidebar') && getComputedStyle($('.layout-sidebar')).display !== 'none',
+          desktop: !!menu && !!menu.clientHeight && !!$('.art-mixed-menu')?.clientHeight,
+          menuOverflow: menu ? menu.scrollHeight - menu.clientHeight : 0,
           horizontal: document.documentElement.scrollWidth - innerWidth,
           plan: overflow('.plan-scroll'),
           clipped: overflow('.slot>span,.slot>b'),
           table: overflow('.el-table__body-wrapper .el-scrollbar__wrap'),
+          pager: bottom('.inventory-table .pages'),
           action: bottom('.wh-buttons'),
+          noteCovered:
+            !!$('.wh-notes') && bottom('.wh-notes') > $('.wh-buttons').getBoundingClientRect().top + 1,
+          slotCount: document.querySelectorAll('.slot').length,
+          updatedAt: bottom('.timestamp'),
           cards: bottom('.columns'),
           lastSlot: bottom('.blocks'),
           actionsVisible: $('.wh-buttons') ? getComputedStyle($('.wh-review')).position === 'sticky' : true
         }
       })
-      console.log(width, name, JSON.stringify(result))
+      console.log(width + 'x' + height, name, JSON.stringify(result))
       if (
         !result.desktop ||
+        result.menuOverflow > 2 ||
+        (name === 'map' && result.slotCount !== 32) ||
+        (name === 'inventory' && (!result.pager || result.pager > height)) ||
+        result.noteCovered ||
         result.horizontal > 2 ||
         result.plan > 2 ||
         result.table > 2 ||
         !result.actionsVisible ||
         result.clipped > 2 ||
         result.action > height ||
+        result.updatedAt > height ||
         result.cards > height ||
         result.lastSlot > height
       )
-        issues.push([width, name, result])
-      await shot(name)
+        issues.push([width, height, name, result])
+      await shot(name, height <= 700 || width === 1536 ? 'window' : 'pc')
     }
   }
   assert.deepEqual(issues, [])
-  console.log('正式账号登录和四组桌面视口检查通过')
+  console.log('正式账号登录和八组桌面视口检查通过')
 } finally {
   await browser.close()
   server.close()

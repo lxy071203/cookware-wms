@@ -290,7 +290,7 @@ function warnings(row: Stack) {
       </el-alert>
       <el-table
         v-if="!mobile"
-        :max-height="'max(315px, calc(100dvh - var(--ledger-reserve, 365px)))'"
+        :max-height="'max(268px, calc(100dvh - var(--ledger-reserve, 365px)))'"
         v-loading="loading"
         :data="paged"
         :row-key="itemKey"
@@ -461,6 +461,19 @@ function warnings(row: Stack) {
 .mobile-row {
   padding: 14px 0;
   border-top: 1px solid var(--el-border-color-lighter);
+}
+@media (min-width: 1081px) and (max-height: 700px) {
+  .inventory-table {
+    --ledger-reserve: 265px;
+  }
+  .pages {
+    margin-top: 10px;
+  }
+}
+@media (min-width: 1081px) and (max-width: 1239px) and (max-height: 700px) {
+  .inventory-table {
+    --ledger-reserve: 309px;
+  }
 }
 .mobile-row .wh-head {
   margin-bottom: 6px;

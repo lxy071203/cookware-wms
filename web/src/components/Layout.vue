@@ -554,6 +554,26 @@ h1 {
     height: 42px;
   }
 }
+/* 笔记本浏览器保留地址栏、标签栏和任务栏时，可用高度通常小于屏幕高度。 */
+@media (min-width: 1001px) and (max-height: 700px) {
+  .workbench {
+    --bar: 50px;
+    --gap: 9px;
+  }
+  .location-bar {
+    height: 32px;
+  }
+  .menu-left {
+    padding-block: 6px;
+  }
+  .workbench:not(.expanded) .layout-sidebar .el-menu-design .el-menu-item {
+    height: clamp(46px, calc((100dvh - 100px) / 9 - 4px), 58px) !important;
+    gap: 2px;
+  }
+  .expand {
+    height: 36px;
+  }
+}
 @media (max-width: 1180px) {
   .art-header-bar {
     gap: 24px;

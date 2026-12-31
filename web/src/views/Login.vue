@@ -230,6 +230,18 @@ h2 {
 .mobile-wordmark {
   display: none;
 }
+@media (min-width: 981px) and (max-height: 700px) {
+  .intro {
+    padding-block: 68px 32px;
+  }
+  .left-img {
+    max-height: 60dvh;
+    object-fit: contain;
+  }
+  .auth-right {
+    padding-block: 54px 26px;
+  }
+}
 @media (max-width: 980px) {
   .login-left-view {
     display: none;

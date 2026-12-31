@@ -97,6 +97,7 @@ function confirm() {
       </div>
       <el-dialog
         v-model="checking"
+        align-center
         :title="'确认' + action"
         width="min(460px, 92vw)"
         append-to-body
@@ -122,6 +123,7 @@ function confirm() {
       </el-dialog>
       <el-dialog
         class="wh-receipt"
+        align-center
         :model-value="!!receipt"
         :title="action + '已过账'"
         width="min(480px, 92vw)"
@@ -246,6 +248,33 @@ function confirm() {
   }
   .wh-key-total strong {
     line-height: 1.25;
+  }
+}
+@media (min-width: 1081px) and (max-height: 700px) {
+  .wh-review {
+    max-height: calc(100dvh - var(--bar) - 32px - var(--wh-space));
+  }
+  .wh-key-total {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    margin-bottom: 8px;
+    padding: 6px 10px;
+  }
+  .wh-key-total strong {
+    margin-left: auto;
+    font-size: 23px;
+  }
+  .wh-review .wh-totals {
+    row-gap: 4px;
+  }
+  .wh-notes,
+  .wh-buttons {
+    margin-top: 8px;
+  }
+  .wh-buttons {
+    padding-top: 8px;
   }
 }
 @media (max-width: 1080px) {
