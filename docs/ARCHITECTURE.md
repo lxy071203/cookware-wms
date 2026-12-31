@@ -19,6 +19,12 @@ flowchart LR
 
 本机由一个 Node 进程提供页面与接口。部署版由 HTTPS 网关提供静态文件，代理同源 `/api/` 请求。后端只监听回环地址，数据目录独立于发布文件。演示规模下采用单进程和 SQLite，业务数量以件为单位。切换到其他数据库时必须重新验证唯一占用约束、事务隔离、锁和条件更新。
 
+## 账号与演示隔离
+
+正式实例在 SQLite 中保存全站开关，默认关闭。开启时单进程创建独立的内存库，装入预设数据和七个练习岗位。服务端按登录方式签发会话，并用对应库里的会话记录校验身份和权限。库存、报表、日志、角色和密码重置沿用同一套业务路由，分别绑定到各自的库。练习日志不记录访客 IP。
+
+全站开关只接受正式管理员操作。切换时注销操作者当前会话，其他正式会话继续工作。关闭后销毁练习库和其中的会话，重开后使用新样例。重启服务时会按已保存的开关状态重新初始化。若未来改为多进程部署，需另行设计共享练习库与跨进程会话撤销机制。
+
 ## 业务闭环
 
 ```mermaid
@@ -81,6 +87,7 @@ sequenceDiagram
 | 页面入口与角色路由 | [main.ts](../web/src/main.ts)、[router.ts](../web/src/router.ts)、[Layout.vue](../web/src/components/Layout.vue) |
 | 仓储表单与台账 | [warehouse](../web/src/views/warehouse)、[StackManage.vue](../web/src/components/StackManage.vue) |
 | 地图和看板 | [WarehouseMap.vue](../web/src/views/WarehouseMap.vue)、[Overview.vue](../web/src/views/Overview.vue) |
+| 账户设置与演示开关 | [MendhaevAccount.vue](../web/src/components/MendhaevAccount.vue)、[demo.mjs](../web/server/demo.mjs) |
 | 登录、权限与 HTTP | [app.mjs](../web/server/app.mjs)、[index.mjs](../web/server/index.mjs) |
 | 过账与管理 | [posting.mjs](../web/server/posting.mjs)、[management.mjs](../web/server/management.mjs) |
 | 数据与初始化 | [schema.sql](../web/server/schema.sql)、[db.mjs](../web/server/db.mjs)、[seed.mjs](../web/server/seed.mjs) |

@@ -6,7 +6,7 @@
 
 | 方法和路径 | 内容 |
 | --- | --- |
-| `GET /api/session` | 当前用户、当前会话防伪令牌与本机演示标志，未登录时 user 为空 |
+| `GET /api/session` | 当前用户、会话防伪令牌、demo（演示环境）、demoEnabled（快捷入口可用）、localDemo（本机预览）。未登录时 user 为空 |
 | `GET /api/request-products` | 只返回申请所需品种资料。领用申请岗另可见 available 可领件数 |
 | `GET /api/workflows` | 依申请人、办理人及角色返回可见 items、待办 pending 和未读 unread。可处理的领用申请携带实时 allocations |
 | `GET /api/metrics` | 用于分析的精简流水，含 kind、change、createdAt、product、reversed，不含人员和单据备注 |
@@ -47,6 +47,8 @@
 
 登录用 `POST /api/login`，退出和修改密码分别用 `POST /api/logout`、`POST /api/password`。写入使用同源 JSON，并带会话 Cookie 和 `X-CSRF-Token`。登录请求在取得会话前执行。
 
+普通登录传 `username` 和 `password`。在本机预览或全站演示已开启时也可只传 `demoRole`，取值为七个预设岗位编码之一。线上免密会话仅指向练习库。关闭模式后，新的快捷登录返回 403，已有练习会话访问业务接口返回 401。登录页、演示页面和正式管理员页面在可见时每 6 秒同步一次开关状态。
+
 | 路径，均为 POST | 用途 | 权限 |
 | --- | --- | --- |
 | `/api/inbounds` · `/api/mix` · `/api/appends` | 新建堆垛、同款增加批次、同垛同批追加 | 转入收货 |
@@ -59,7 +61,10 @@
 | `/api/readings` | 按 ids 标为已读 | 当前账号可见的协同记录 |
 | `/api/stacks` | 移垛、补码、登记或解除占道 | 堆垛管理 |
 | `/api/products` · `/api/locations` | 维护半成品、托盘位与备注 | 基础资料维护 |
-| `/api/users` · `/api/roles` | 账号与角色维护、启停、重置口令、配置权限 | 系统管理员 |
+| `/api/users` · `/api/roles` | 账号与角色维护、启停、配置权限 | 系统管理员 |
+| `/api/password` | 传 oldPassword、password 修改本人密码，撤销本人的全部会话 | 已登录本人 |
+| `/api/reset-password` | 传 id、password 重置他人密码，仅修改密码并撤销目标账号的会话 | 所在库的系统管理员 |
+| `/api/demo-mode` | 传布尔值 enabled。切换后当前管理员退出，关闭时清空练习库 | 正式系统管理员 |
 
 前九组库存与协同接口均要求 `Idempotency-Key`。同一份输入在失败重试时复用请求键。原垛作业应带 stack、batch 与当前 version。管理接口及会话接口不使用业务请求键。
 

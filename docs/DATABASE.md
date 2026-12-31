@@ -1,6 +1,6 @@
 # 数据模型
 
-数据库用 SQLite，启用外键、WAL 日志和 5 秒写锁等待。初始化和约束以 [schema.sql](../web/server/schema.sql) 为准。已有数据文件由 [openDb](../web/server/db.mjs) 补齐兼容字段。共有 15 张表，角色配置与兼容迁移见 [access.mjs](../web/server/access.mjs)，审批和已读表见 [workflow.mjs](../web/server/workflow.mjs)。
+数据库用 SQLite，启用外键、WAL 日志和 5 秒写锁等待。初始化和约束以 [schema.sql](../web/server/schema.sql) 为准。已有数据文件由 [openDb](../web/server/db.mjs) 补齐兼容字段。共有 16 张表，角色配置与兼容迁移见 [access.mjs](../web/server/access.mjs)，审批和已读表见 [workflow.mjs](../web/server/workflow.mjs)。
 
 ## 实体关系
 
@@ -35,6 +35,7 @@ erDiagram
 | `account` | id 主键，username 忽略大小写唯一。displayName、passwordHash、role、active、createdAt、lastLoginAt。role 引用 access_role |
 | `workflow` | id 为申请号，kind、status、applicantId、applicant、createdAt、reviewerId、reviewer、reviewedAt、comment、payload、receipts。保存清点或申请快照和回执，结案后禁止修改 |
 | `workflow_read` | 主键 (workflowId, userId)，按收件人记录已读的处理状态与时间。申请与处理结果可分别提醒 |
+| `demo_setting` | 单行配置，id 固定为 1，enabled 为 0 或 1。默认关闭。线上练习数据保留在独立内存库中 |
 | `session` | 主键 id，userId、csrf、expires。会话有效期 8 小时，修改密码、变更角色或停用用户会撤销相应会话 |
 | `operation_log` | 主键 id，userId、operator、createdAt、action、subject、detail、ip。记录身份、动作、对象、说明与来源地址 |
 | `product` | 主键 id，code 唯一。名称、类别、形态、系列、规格、材质、颜色、单位、标准层数、每层件数、安全库存、启用状态 |
