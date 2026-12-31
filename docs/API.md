@@ -1,23 +1,28 @@
 # WMS 接口与综合看板字段
 
-所有路径以站点根目录为基准。同源 HTTP 接口使用 JSON。站点有外层访问验证时先完成该验证，再以 WMS 账号登录。综合看板建议使用只读用户，在库存报表下载 JSON。请勿把账号、Cookie 或防伪令牌放入前端配置、示例文件或共享链接。
+所有路径以站点根目录为基准。同源 HTTP 接口使用 JSON。进入登录页后用 WMS 账号登录。综合看板建议使用只读用户，在库存报表下载 JSON。请勿把账号、Cookie 或防伪令牌放入前端配置、示例文件或共享链接。
 
 ## 只读数据
 
 | 方法和路径 | 内容 |
 | --- | --- |
 | `GET /api/session` | 当前用户、当前会话防伪令牌与本机演示标志，未登录时 user 为空 |
+| `GET /api/request-products` | 只返回申请所需品种资料。领用申请岗另可见 available 可领件数 |
+| `GET /api/workflows` | 依申请人、办理人及角色返回可见 items、待办 pending 和未读 unread。可处理的领用申请携带实时 allocations |
+| `GET /api/metrics` | 用于分析的精简流水，含 kind、change、createdAt、product、reversed，不含人员和单据备注 |
+| `GET /api/roles` | 管理员查询角色、权限含义、依赖、默认值和已分配账号数 |
 | `GET /api/overview` | 快照生成时间、半成品、位置、堆垛与预警 |
 | `GET /api/products` · `GET /api/locations` | 半成品含在库汇总，托盘位含当前堆垛号 |
 | `GET /api/stacks` | 在场且数量大于零的批次明细。查询筛选和分页由页面执行 |
 | `GET /api/transactions` | 全部已过账流水，含盘点、红冲和历史位置 |
+| `GET /api/exports/period.csv?from=YYYY-MM-DD&to=YYYY-MM-DD` | 按过账日期计算期初、转入、领用、盘点及红冲调整、期末，含两端日期，允许留空 |
 | `GET /api/exports/warehouse` | 任务三 JSON 快照，含流水。删除操作人、复核人、领用人、自由备注和占道说明，保留业务来源、去向与异常类型 |
 | `GET /api/exports/products.csv` | 半成品在库汇总 |
 | `GET /api/exports/stacks.csv` | 在场堆垛明细 |
 | `GET /api/exports/transactions.csv` | 库存流水，包含操作人和备注，仅供授权人员使用 |
 | `GET /api/users` · `GET /api/logs` | 管理员查询用户和最近 1,000 条操作日志 |
 
-快照和 CSV 在请求时读取。看板进入页面、恢复可见和业务变更时刷新，可见期间每 30 秒自动刷新。时间按中国标准时间 UTC+8 记录，日期为 YYYY-MM-DD，时间精确到秒。外部使用已下载文件时需重新导出才能获取新数据。
+读取台账和指标需库存查询权，完整流水另需流水权。导出需报表与导出权，含流水明细的 CSV 和 JSON 还需流水权。综合快照同时去除库位备注。可见页面的消息与待办每 15 秒更新。快照和 CSV 在请求时读取。看板进入页面、恢复可见和业务变更时刷新，可见期间每 30 秒自动刷新。时间按中国标准时间 UTC+8 记录，日期为 YYYY-MM-DD，时间精确到秒。外部使用已下载文件时需重新导出才能获取新数据。
 
 ## warehouse.json 字典
 
@@ -44,11 +49,22 @@
 
 | 路径，均为 POST | 用途 | 权限 |
 | --- | --- | --- |
-| `/api/inbounds` · `/api/mix` | 新垛转入、同款追加批次 | 库管员和管理员 |
-| `/api/outbounds` · `/api/stocktakes` | 包装领用、盘点 | 库管员和管理员 |
-| `/api/reversals` | 红冲已过账转入或领用单 | 管理员 |
-| `/api/stacks` | 移垛、补码、调整状态、登记或解除占道 | 库管员和管理员 |
-| `/api/products` · `/api/locations` | 维护半成品、托盘位 | 库管员和管理员 |
-| `/api/users` | 管理账号、角色、启用状态和重置口令 | 管理员 |
+| `/api/inbounds` · `/api/mix` · `/api/appends` | 新建堆垛、同款增加批次、同垛同批追加 | 转入收货 |
+| `/api/outbounds` | 仓库现场直接发料 | 包装发料 |
+| `/api/applications` | 提出生产转入或包装领用申请 | 对应的车间申请权限 |
+| `/api/stocktakes` | 按 single、area 或 all 提交盘点快照，等待复核 | 库存盘点 |
+| `/api/inspections` | 按堆垛登记检验。解除暂停需二次复核 | 质量检验 |
+| `/api/reversals` | 提交转入或领用原单号与红冲原因 | 申请红冲 |
+| `/api/decisions` | 同意、驳回、撤回 | 收发对应仓库权限，盘点与解除暂停需主管复核，红冲需管理员，撤回仅限原申请人 |
+| `/api/readings` | 按 ids 标为已读 | 当前账号可见的协同记录 |
+| `/api/stacks` | 移垛、补码、登记或解除占道 | 堆垛管理 |
+| `/api/products` · `/api/locations` | 维护半成品、托盘位与备注 | 基础资料维护 |
+| `/api/users` · `/api/roles` | 账号与角色维护、启停、重置口令、配置权限 | 系统管理员 |
 
-前五个过账端点要求 `Idempotency-Key`。同一份输入在失败重试时复用请求键。修改已有堆垛时按当前明细提交 version，红冲按原单号核对。400 表示输入不合规则，401 表示需要登录，403 表示权限或来源校验未通过，409 表示库存、唯一性或版本冲突，429 表示请求过于频繁。
+前九组库存与协同接口均要求 `Idempotency-Key`。同一份输入在失败重试时复用请求键。原垛作业应带 stack、batch 与当前 version。管理接口及会话接口不使用业务请求键。
+
+- `applications` 使用 kind、product、qty、note。转入另填 productionDate、source 和可选 batch，领用另填 target。
+- `decisions` 使用 id、action 和 comment。动作分别为 approve、reject、cancel。驳回必须说明原因。审批人必须与申请人不同。收货传 placement，含 location、piecesPerLayer、layers、height、weight、separator 以及可选的 stack、label 和 note。数量与满层不一致须说明。领用须回传已核对的 allocations，服务端重新计算后再过账。
+- `stocktakes` 使用 scope、area、note 和 lines。分区必填 area。每行包含 stack、batch、version、qty、layers、note。差异须有行说明或整单说明。
+- `inspections` 使用 stack、batch、version、status 和 note。`appends` 使用 stack、batch、version、qty、layers、height、weight、note。qty 为本次新增，layers 为本批追加后总层数，height、weight 为追加后整垛实测值。
+- 400 表示输入不合规则，401 表示需要重新登录，403 表示权限或来源校验未通过，409 表示库存、唯一性或版本冲突，413 表示请求过大，429 表示请求过于频繁。
