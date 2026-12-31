@@ -2,17 +2,21 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { user, type Stack } from '@/api'
-import { itemKey, layersText, numberText, statusColor, textOf, usePost, useStackList } from './warehouse'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { type Work, useSubmission } from '@/workflow'
+import MendhaevBatch from './MendhaevBatch.vue'
+import { itemKey, layersText, numberText, statusColor, textOf, useStackList } from './warehouse'
 import WorkPage from './WorkPage.vue'
 
 const route = useRoute()
 const router = useRouter()
 const { stacks, selectedKey, selected, missing, loading, loadError, reload } = useStackList()
-const { post, submitting, postError, receipt } = usePost('/stocktakes')
+const { submit, saving: submitting, error: postError } = useSubmission<Work>()
+const scope = ref<'single' | 'area' | 'all'>('single')
 const area = ref(textOf(route.query.area))
 const quantity = ref<number>()
 const layers = ref<number>()
-const reviewer = ref('')
+
 const note = ref('')
 const areas = computed(() => [...new Set(stacks.value.map((r) => r.area))].sort())
 const choices = computed(() =>
@@ -44,7 +48,8 @@ const problem = computed(() => {
   if (quantity.value == null || layers.value == null) return '请录入实盘数量和实盘层数。'
   if ((quantity.value === 0) !== (layers.value === 0)) return '实盘数量和层数应同时为零或同时为正。'
   if (special.value && !textOf(note.value)) return '实盘层数与标准层数不一致，请在备注说明摆放情况。'
-  if (!textOf(reviewer.value)) return '请填写复核人姓名。'
+  if ((difference.value || layers.value !== selected.value.layers) && !textOf(note.value))
+    return '请填写盘点差异说明。'
   return ''
 })
 const warning = computed(() => {
@@ -53,7 +58,7 @@ const warning = computed(() => {
       ? '本批将清零。同垛其他批次仍保留。'
       : '本垛将清零并释放托盘位 ' + selected.value.location + '。'
   }
-  if (difference.value) return '过账后将按实盘数量调整库存，并保留盘点单与差异流水。'
+  if (difference.value) return '另一名主管或管理员复核通过后才会调整库存。'
   return ''
 })
 const result = computed(() => {
@@ -72,7 +77,7 @@ const summary = computed<[string, string | number][]>(() => {
     ['账面数量', row ? row.qty + ' 件' : ''],
     ['实盘数量', quantity.value != null ? quantity.value + ' 件' : ''],
     ['实盘层数', layers.value != null ? layers.value + ' 层' : ''],
-    ['复核人', textOf(reviewer.value)]
+    ['复核方式', '主管或管理员复核']
   ]
 })
 function describe(row: Stack) {
@@ -87,10 +92,29 @@ function clearCount() {
   note.value = ''
   postError.value = ''
 }
+async function changeScope(value: 'single' | 'area' | 'all') {
+  if (
+    scope.value === 'single' &&
+    value !== 'single' &&
+    (quantity.value != null || layers.value != null || note.value)
+  ) {
+    try {
+      await ElMessageBox.confirm('当前单垛的清点结果还未提交。切换后将清空本次填写的内容。', '更换盘点范围', {
+        confirmButtonText: '切换',
+        cancelButtonText: '取消'
+      })
+    } catch {
+      return
+    }
+    clearCount()
+  }
+  scope.value = value
+  if (value === 'single') await reload()
+}
 function reset() {
   area.value = ''
   selectedKey.value = ''
-  reviewer.value = ''
+
   missing.value = ''
   clearCount()
   if (Object.keys(route.query).length) router.replace('/stocktake')
@@ -108,25 +132,31 @@ watch(
 async function confirm() {
   const row = selected.value
   if (!row || problem.value) return
-  const saved = await post({
-    stack: row.stack,
-    batch: row.batch,
-    version: row.version,
-    qty: quantity.value,
-    layers: layers.value,
-    reviewer: textOf(reviewer.value),
-    note: textOf(note.value)
+  const saved = await submit('/stocktakes', {
+    scope: 'single',
+    lines: [
+      {
+        stack: row.stack,
+        batch: row.batch,
+        version: row.version,
+        qty: quantity.value,
+        layers: layers.value,
+        note: textOf(note.value)
+      }
+    ]
   })
   if (saved) {
-    reset()
-    await reload()
+    ElMessage.success('已提交复核，库存暂未变动')
+    await router.push({ path: '/mine', query: { id: saved.id } })
   }
 }
 </script>
 
 <template>
+  <MendhaevBatch v-if="scope !== 'single'" :scope="scope" :initial-area="area" @switch="changeScope" />
   <WorkPage
-    action="盘点调整"
+    v-else
+    action="盘点申请"
     order-code="PD"
     total-label="盘点差异"
     :total="result"
@@ -137,11 +167,10 @@ async function confirm() {
     :problem="problem"
     :warning="warning"
     :submitting="submitting"
-    :receipt="receipt"
+    :receipt="null"
     @confirm="confirm"
     @reset="reset"
     @reload="reload"
-    @close="receipt = null"
   >
     <template #total-extra>
       <span v-if="difference != null && selected" class="wh-dim">
@@ -151,7 +180,18 @@ async function confirm() {
     <section v-loading="loading" class="art-card wh-card">
       <header class="wh-head">
         <h2 class="wh-title">库存盘点</h2>
-        <span class="wh-dim">盘点人 {{ user?.displayName }}</span>
+        <div class="row">
+          <span class="wh-dim">盘点人 {{ user?.displayName }}</span
+          ><el-radio-group
+            :model-value="scope"
+            @update:model-value="changeScope($event as typeof scope)"
+            size="small"
+            aria-label="盘点范围"
+            ><el-radio-button value="single">单垛盘点</el-radio-button
+            ><el-radio-button value="area">分区盘点</el-radio-button
+            ><el-radio-button value="all">全库盘点</el-radio-button></el-radio-group
+          >
+        </div>
       </header>
       <el-alert v-if="missing" class="wh-block" :closable="false" type="warning" :title="missing" show-icon />
       <div class="wh-form-grid wh-find">
@@ -247,17 +287,18 @@ async function confirm() {
             {{ selected.piecesPerLayer }} 件计算，可按现场修改。
           </template>
         </div>
-        <el-form-item label="复核人" required class="wh-wide">
-          <el-input v-model="reviewer" placeholder="填写复核人姓名" maxlength="60" clearable />
-        </el-form-item>
-        <el-form-item label="备注" :required="special" class="wh-wide">
+        <el-form-item
+          label="盘点说明"
+          :required="special || !!difference || !!(selected && layers != null && selected.layers !== layers)"
+          class="wh-wide"
+        >
           <el-input
             v-model="note"
             type="textarea"
             :rows="2"
             maxlength="300"
             show-word-limit
-            :placeholder="special ? '请说明实际层数不一致的原因' : '选填，说明盘盈或盘亏原因'"
+            :placeholder="special ? '请说明实际层数不一致的原因' : '有差异时请说明原因，复核人由系统记录'"
           />
         </el-form-item>
       </div>

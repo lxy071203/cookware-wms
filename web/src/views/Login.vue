@@ -15,7 +15,11 @@ const busy = ref(''),
 const examples = [
   { role: 'keeper', label: '库管员', icon: 'archive-2-line' },
   { role: 'admin', label: '管理员', icon: 'admin-line' },
-  { role: 'reader', label: '只读用户', icon: 'eye-line' }
+  { role: 'reader', label: '只读用户', icon: 'eye-line' },
+  { role: 'production', label: '生产车间', icon: 'factory-line' },
+  { role: 'packing', label: '包装车间', icon: 'archive-line' },
+  { role: 'quality', label: '质检员', icon: 'shield-check-line' },
+  { role: 'supervisor', label: '仓库主管', icon: 'user-star-line' }
 ] as const
 async function signIn(role?: Role) {
   if (busy.value) return
@@ -201,6 +205,9 @@ h2 {
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
+.examples .el-button:last-child {
+  grid-column: 1/-1;
+}
 .examples .el-button {
   padding: 0 10px;
 }
@@ -215,7 +222,7 @@ h2 {
   margin-top: 8px;
 }
 .el-divider {
-  margin: 38px 0 28px;
+  margin: 28px 0 22px;
 }
 :deep(.el-divider__text) {
   font-weight: 400;
@@ -239,7 +246,19 @@ h2 {
     object-fit: contain;
   }
   .auth-right {
-    padding-block: 54px 26px;
+    padding-block: 35px 15px;
+  }
+  .el-divider {
+    margin: 22px 0 18px;
+  }
+  .sub {
+    margin-bottom: 12px;
+  }
+  .el-form-item {
+    margin-bottom: 10px;
+  }
+  .examples {
+    gap: 6px;
   }
 }
 @media (max-width: 980px) {

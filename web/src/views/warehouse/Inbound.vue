@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Location, type Product, type Stack, type StackStatus } from '@/api'
 import { layersText, numberText, statuses, textOf, today, useData, usePost } from './warehouse'
+import MendhaevAppend from '@/components/MendhaevAppend.vue'
 import WorkPage from './WorkPage.vue'
 
 const route = useRoute()
@@ -47,6 +48,12 @@ const total = computed(() => (form.manual ? form.total || 0 : standard.value))
 const altered = computed(() => total.value !== standard.value)
 const knownLot = computed(() =>
   data.value.stacks.find((row) => row.batch === textOf(form.batch).toUpperCase())
+)
+const append = ref<Stack>()
+const matches = computed(() =>
+  data.value.stacks.filter(
+    (i) => i.batch === knownLot.value?.batch && i.product === form.product && i.status !== '暂停' && i.qty > 0
+  )
 )
 const separatorOptions = ['纸板', '泡棉', '蓝色保护布', '红色保护布', '纸板 + 保护布']
 const codePattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,39}$/
@@ -156,6 +163,10 @@ watch([products, () => route.query.product], ([active, requested]) => {
     setProduct()
   }
 })
+function afterAppend() {
+  reset()
+  void reload()
+}
 async function confirm() {
   if (problem.value) return
   const result = await post({
@@ -251,6 +262,12 @@ async function confirm() {
         <span class="wh-bold">{{ product.name }}</span>
         <span>{{ product.form }} · {{ product.spec }} · {{ product.material }} · {{ product.color }}</span>
         <span>标准 {{ product.stdLayers }} 层，每层 {{ product.piecesPerLayer }} 件</span>
+      </div>
+      <div v-if="matches.length" class="wh-box wh-actions">
+        <span>已有同批库存，可直接追加到原垛</span>
+        <el-button v-for="m of matches" :key="m.stack" link type="primary" @click="append = m"
+          >同批追加 · {{ m.stack }}（{{ m.location }}，{{ m.qty }} 件）</el-button
+        >
       </div>
     </section>
     <section class="art-card wh-card">
@@ -350,7 +367,7 @@ async function confirm() {
         </div>
         <div v-if="position">
           {{ position.code }} 可放 {{ position.capacity }} 件，限 {{ position.maxLayers }} 层、
-          {{ position.maxHeight }} cm，承重 {{ position.maxWeight }} kg
+          {{ position.maxHeight }} cm，承重 {{ position.maxWeight }} kg。{{ position.note }}
         </div>
         <div v-if="position && exceeds(position)" class="wh-error">{{ exceeds(position) }}</div>
       </div>
@@ -374,6 +391,7 @@ async function confirm() {
       </div>
     </section>
   </WorkPage>
+  <MendhaevAppend v-if="append" :row="append" @close="append = undefined" @changed="afterAppend" />
 </template>
 
 <style scoped>

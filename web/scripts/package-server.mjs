@@ -24,8 +24,11 @@ const files = [
   'dist',
   'server',
   'tests/http.test.mjs',
+  'tests/http-client.mjs',
   'tests/stock.test.mjs',
   'tests/persistence.test.mjs',
+  'tests/workflow.test.mjs',
+  'tests/access.test.mjs',
   ...dirs
 ]
 for (const required of [

@@ -2,9 +2,14 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, user, type User, type Role } from '@/api'
-import { roles, errorText, useList } from '@/model'
+import { errorText, useList } from '@/model'
+import { useRoles } from '@/access'
 
-type Account = User & { active: boolean }
+type Account = Pick<User, 'id' | 'username' | 'displayName' | 'role'> & {
+  active: boolean
+  createdAt?: string
+  lastLoginAt?: string
+}
 type Mode = 'new' | 'edit' | 'reset'
 const { rows, loading, error, reload } = useList<Account>('/users')
 const search = ref('')
@@ -35,11 +40,7 @@ function resetFilters() {
   page.value = 1
 }
 
-const roleDescription: Record<Role, string> = {
-  admin: '维护用户和权限，查看操作日志，管理仓储作业和单据红冲。',
-  keeper: '办理生产转入、包装领用和盘点，维护仓储资料。',
-  reader: '查询库存、位置和流水，不能变更库存及资料。'
-}
+const { roles, descriptions: roleDescription, error: rolesError } = useRoles()
 const mode = ref<Mode>('new')
 const visible = ref(false)
 const saving = ref(false)
@@ -157,7 +158,8 @@ async function toggle(row: Account) {
       <header class="panel-title">
         <h2>用户管理</h2>
         <div class="row">
-          <el-button type="primary" :disabled="saving" @click="open('new')">
+          <RouterLink to="/roles">管理角色权限</RouterLink
+          ><el-button type="primary" :disabled="saving || !!rolesError" @click="open('new')">
             <WIcon name="add-line" :size="16" /><span>新增用户</span>
           </el-button>
           <el-button aria-label="刷新用户列表" :loading="loading" :disabled="saving" @click="reload">
@@ -165,7 +167,13 @@ async function toggle(row: Account) {
           </el-button>
         </div>
       </header>
-      <el-alert v-if="error" :title="error" show-icon type="error" :closable="false" />
+      <el-alert
+        v-if="error || rolesError"
+        :title="error || rolesError"
+        show-icon
+        type="error"
+        :closable="false"
+      />
       <el-table v-loading="loading" :data="displayed" row-key="id" empty-text="没有符合条件的用户">
         <el-table-column label="用户名 / 姓名" min-width="175">
           <template #default="{ row }">
@@ -179,11 +187,17 @@ async function toggle(row: Account) {
         <el-table-column label="角色" min-width="124">
           <template #default="{ row }">{{ roles[row.role as Role] }}</template>
         </el-table-column>
-        <el-table-column label="权限范围" min-width="200">
+        <el-table-column label="权限范围" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="muted">{{ roleDescription[row.role as Role] }}</span>
           </template>
         </el-table-column>
+        <el-table-column label="创建时间 / 最近登录" width="186"
+          ><template #default="{ row }"
+            >{{ row.createdAt || '历史时间未记录' }}
+            <div class="muted">{{ row.lastLoginAt || '暂无登录记录' }}</div></template
+          ></el-table-column
+        >
         <el-table-column label="状态" width="95">
           <template #default="{ row }">
             <el-tag :type="row.active ? 'success' : 'info'" size="small">{{

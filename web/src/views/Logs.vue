@@ -10,6 +10,7 @@ interface Log {
   action: string
   subject: string
   detail: string
+  ip: string
 }
 
 const { rows, reload, loading, error } = useList<Log>('/logs')
@@ -31,7 +32,8 @@ const filtered = computed(() => {
     const day = row.createdAt.slice(0, 10)
     if (dates.value && (day < dates.value[0] || day > dates.value[1])) return false
     return (
-      !text || [row.subject, row.detail, row.operator, row.action].some((s) => s.toLowerCase().includes(text))
+      !text ||
+      [row.subject, row.detail, row.operator, row.action, row.ip].some((s) => s.toLowerCase().includes(text))
     )
   })
 })
@@ -65,7 +67,12 @@ function color(label: string) {
 <template>
   <div class="grid">
     <form class="art-card panel filters-row" role="search" @submit.prevent="page = 1">
-      <el-input v-model="keyword" clearable aria-label="操作对象或内容" placeholder="搜索操作对象或内容">
+      <el-input
+        v-model="keyword"
+        clearable
+        aria-label="操作对象或内容"
+        placeholder="搜索操作对象、内容或来源 IP"
+      >
         <template #prefix><WIcon name="search-line" :size="16" /></template>
       </el-input>
       <el-select v-model="operator" placeholder="全部操作人" aria-label="操作人" filterable clearable>
@@ -117,6 +124,9 @@ function color(label: string) {
         <el-table-column label="操作内容" min-width="235" show-overflow-tooltip>
           <template #default="{ row }">{{ row.detail || '—' }}</template>
         </el-table-column>
+        <el-table-column label="来源 IP" min-width="134" show-overflow-tooltip
+          ><template #default="{ row }">{{ row.ip || '—' }}</template></el-table-column
+        >
         <el-table-column label="操作" fixed="right" width="76">
           <template #default="{ row }">
             <el-button type="primary" link :aria-label="'查看日志 ' + row.id + ' 详情'" @click="show(row)"
@@ -153,6 +163,8 @@ function color(label: string) {
         </dd>
         <dt>操作对象</dt>
         <dd>{{ selected.subject || '—' }}</dd>
+        <dt>来源 IP</dt>
+        <dd>{{ selected.ip || '未记录' }}</dd>
         <dt>操作内容</dt>
         <dd>{{ selected.detail || '—' }}</dd>
       </dl>

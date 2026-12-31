@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, type Stack, type Txn } from '@/api'
-import { canWrite, layersText, numberText, statusColor, txLabel, useData } from './warehouse'
+import { api, can, type Stack, type Txn } from '@/api'
+import { layersText, numberText, statusColor, txLabel, useData } from './warehouse'
 
 const props = defineProps<{ row: Stack; siblings: Stack[] }>()
 const emit = defineEmits<{ close: []; show: [row: Stack]; batch: [value: string]; changed: [] }>()
 const router = useRouter()
-const { data, loading, loadError, reload } = useData<Txn[]>([], () => api<Txn[]>('/transactions'))
+const { data, loading, loadError, reload } = useData<Txn[]>([], () =>
+  can('ledger') ? api<Txn[]>('/transactions') : Promise.resolve([])
+)
 const history = computed(() =>
   data.value
     .filter((t) => t.stack === props.row.stack && t.batch === props.row.batch)
@@ -27,7 +29,7 @@ function open(path: string) {
   <el-drawer
     class="wh-drawer"
     :model-value="true"
-    size="min(520px, 100vw)"
+    :size="can('quality') && can('stocktake') ? 'min(580px,100vw)' : 'min(520px,100vw)'"
     append-to-body
     @update:model-value="!$event && emit('close')"
   >
@@ -127,7 +129,7 @@ function open(path: string) {
           <dd>{{ row.inboundAt }}</dd>
         </dl>
       </section>
-      <section>
+      <section v-if="can('ledger')">
         <div class="wh-head">
           <h3 class="subhead">库存流水</h3>
           <el-button link type="primary" @click="open('/transactions')">查看全部流水</el-button>
@@ -166,8 +168,13 @@ function open(path: string) {
       <div class="wh-actions drawer-footer">
         <StackManage :row="row" @changed="onChanged" />
         <el-button @click="open('/label')">打印标签</el-button>
-        <el-button v-if="canWrite" @click="open('/stocktake')">盘点</el-button>
-        <el-button v-if="canWrite && row.status === '待包装'" type="primary" @click="open('/outbound')">
+        <el-button v-if="can('quality')" @click="open('/quality')">质检</el-button
+        ><el-button v-if="can('stocktake')" @click="open('/stocktake')">盘点</el-button>
+        <el-button
+          v-if="can('outbound') && row.status === '待包装'"
+          type="primary"
+          @click="open('/outbound')"
+        >
           包装领用
         </el-button>
         <el-button v-else @click="emit('close')">关闭</el-button>
@@ -234,6 +241,7 @@ function open(path: string) {
   align-items: center;
 }
 .drawer-footer {
+  flex-wrap: wrap;
   justify-content: flex-end;
 }
 @media (max-width: 420px) {

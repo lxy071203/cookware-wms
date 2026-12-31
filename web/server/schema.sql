@@ -2,10 +2,15 @@ PRAGMA foreign_keys = ON;
 PRAGMA busy_timeout = 5000;
 PRAGMA journal_mode = WAL;
 
+CREATE TABLE IF NOT EXISTS access_role (
+  code TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, permissions TEXT NOT NULL CHECK(json_valid(permissions)),
+  version INTEGER NOT NULL DEFAULT 1
+) STRICT;
 CREATE TABLE IF NOT EXISTS account (
   id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
   displayName TEXT NOT NULL, passwordHash TEXT NOT NULL,
-  role TEXT NOT NULL CHECK(role IN ('admin','keeper','reader')),
+  role TEXT NOT NULL REFERENCES access_role(code),
+  createdAt TEXT NOT NULL DEFAULT (datetime('now','+8 hours')), lastLoginAt TEXT NOT NULL DEFAULT '',
   active INTEGER NOT NULL DEFAULT 1 CHECK(active IN(0,1))
 ) STRICT;
 CREATE TABLE IF NOT EXISTS session (
@@ -14,7 +19,7 @@ CREATE TABLE IF NOT EXISTS session (
 ) STRICT;
 CREATE TABLE IF NOT EXISTS operation_log (
   id INTEGER PRIMARY KEY, userId INTEGER REFERENCES account(id), operator TEXT NOT NULL,
-  createdAt TEXT NOT NULL, action TEXT NOT NULL, subject TEXT NOT NULL, detail TEXT NOT NULL
+  createdAt TEXT NOT NULL, action TEXT NOT NULL, subject TEXT NOT NULL, detail TEXT NOT NULL, ip TEXT NOT NULL DEFAULT ''
 ) STRICT;
 CREATE TABLE IF NOT EXISTS product (
   id INTEGER PRIMARY KEY, code TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
@@ -26,7 +31,7 @@ CREATE TABLE IF NOT EXISTS product (
 CREATE TABLE IF NOT EXISTS location (
   code TEXT PRIMARY KEY, area TEXT NOT NULL, maxLayers INTEGER NOT NULL CHECK(maxLayers>0),
   maxHeight REAL NOT NULL CHECK(maxHeight>0), capacity INTEGER NOT NULL CHECK(capacity>0),
-  maxWeight REAL NOT NULL CHECK(maxWeight>0), active INTEGER NOT NULL DEFAULT 1 CHECK(active IN(0,1))
+  maxWeight REAL NOT NULL CHECK(maxWeight>0), active INTEGER NOT NULL DEFAULT 1 CHECK(active IN(0,1)), note TEXT NOT NULL DEFAULT ''
 ) STRICT;
 CREATE TABLE IF NOT EXISTS lot (
   batch TEXT PRIMARY KEY, product TEXT NOT NULL REFERENCES product(code), productionDate TEXT NOT NULL,

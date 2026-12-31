@@ -9,13 +9,14 @@
   "scripts": {
     "dev": "node server/index.mjs --dev --demo",
     "typecheck": "vue-tsc --noEmit",
+    "lint": "prettier --check src server tests scripts vite.config.ts && npm run typecheck",
     "build": "npm run typecheck && vite build && node scripts/notices.mjs",
     "start": "node server/index.mjs",
     "package:server": "node scripts/package-server.mjs",
     "demo": "node server/index.mjs --demo",
     "init": "node server/init.mjs",
     "test": "node --test tests/*.test.mjs",
-    "test:ui": "node tests/desktop.mjs && node tests/browser.mjs",
+    "test:ui": "node tests/desktop.mjs && node tests/browser.mjs && node tests/collaboration-ui.mjs && node tests/analytics-ui.mjs",
     "format": "prettier --write src server tests scripts vite.config.ts"
   },
   "dependencies": {

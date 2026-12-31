@@ -1,4 +1,5 @@
-import { atomic, audit, str, num, oneOf, requireThat, hashPassword, matchPassword } from './db.mjs'
+import { atomic, audit, str, num, requireThat, hashPassword, matchPassword } from './db.mjs'
+import { allow, requireAdmin, saveRole } from './access.mjs'
 import { locations } from './queries.mjs'
 
 function enabled(value) {
@@ -46,18 +47,21 @@ function changeLocation(db, who, b) {
     num(b.maxHeight, '限高', 1, 10000, true),
     num(b.capacity, '容量'),
     num(b.maxWeight, '承重', 1, 100000, true),
-    enabled(b.active)
+    enabled(b.active),
+    str(b.note, '托盘位备注', 150, true)
   ]
   const existing = locations(db).find((l) => l.code === code)
   if (b.edit === true) {
     requireThat(existing, '位置不存在', 404)
     requireThat(!existing.stack || b.active, '占用中的位置不可停用，请先移垛', 409)
     db.prepare(
-      'UPDATE location SET maxLayers=?, maxHeight=?, capacity=?,maxWeight=?,active=? WHERE code=?'
+      'UPDATE location SET maxLayers=?, maxHeight=?, capacity=?,maxWeight=?,active=?,note=? WHERE code=?'
     ).run(...values, code)
   } else {
     requireThat(!existing, '托盘位编码已存在', 409)
-    db.prepare('INSERT INTO location VALUES(?,?,?,?,?,?,?)').run(code, code.split('-')[0], ...values)
+    db.prepare(
+      'INSERT INTO location(code,area,maxLayers,maxHeight,capacity,maxWeight,active,note) VALUES(?,?,?,?,?,?,?,?)'
+    ).run(code, code.split('-')[0], ...values)
   }
   audit(
     db,
@@ -108,10 +112,7 @@ function changeStack(db, who, b) {
     )
     message = row.location + ' · ' + reason
   } else if (b.action === '调整状态') {
-    const status = oneOf(b.status, ['待包装', '待检', '暂停'], '状态')
-    requireThat(row.status !== status, '状态未改变')
-    message = row.status + ' → ' + status + ' · ' + str(b.reason, '变更说明', 200)
-    db.prepare('UPDATE stack SET status=?, version=version+1 WHERE stack=?').run(status, row.stack)
+    requireThat(false, '请通过质量检验登记状态变更', 403)
   } else {
     requireThat(b.action === '补码', '操作无效')
     const label = str(b.label, '标签号', 80)
@@ -133,7 +134,8 @@ function newPassword(raw) {
   return hashPassword(raw)
 }
 function changeUser(db, who, b) {
-  const role = oneOf(b.role, ['admin', 'keeper', 'reader'], '角色')
+  const role = str(b.role, '角色编码', 32)
+  requireThat(db.prepare('SELECT 1 FROM access_role WHERE code=?').get(role), '角色不存在')
   const name = str(b.displayName, '姓名', 32)
   const active = enabled(b.active)
   if (b.id) {
@@ -184,12 +186,10 @@ export function manage(db, who, action, b) {
       db.prepare('DELETE FROM session WHERE userId=?').run(who.id)
       audit(db, who, '修改密码', current.username)
     } else {
-      requireThat(
-        who.role === 'admin' || (action !== 'users' && who.role === 'keeper'),
-        '无权执行此操作',
-        403
-      )
+      if (action === 'users' || action === 'roles') requireAdmin(who)
+      else allow(who, action === 'stacks' ? 'stacks' : 'catalog')
       const handler = {
+        roles: saveRole,
         products: changeProduct,
         locations: changeLocation,
         users: changeUser,

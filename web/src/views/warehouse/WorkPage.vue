@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { type Receipt, user } from '@/api'
+import { type Receipt, user, can } from '@/api'
 import { canWrite, numberText } from './warehouse'
 
 const props = defineProps<{
@@ -89,9 +89,9 @@ function confirm() {
           </div>
           <div class="wh-buttons">
             <el-button :disabled="locked" @click="emit('reset')">重置</el-button>
-            <el-button type="primary" :disabled="locked || !!problem" :loading="submitting" @click="check"
-              >确认{{ action }}</el-button
-            >
+            <el-button type="primary" :disabled="locked || !!problem" :loading="submitting" @click="check">{{
+              orderCode === 'PD' ? '提交复核' : '确认' + action
+            }}</el-button>
           </div>
         </aside>
       </div>
@@ -118,7 +118,9 @@ function confirm() {
         </div>
         <template #footer>
           <el-button @click="checking = false">返回修改</el-button>
-          <el-button type="primary" :disabled="locked || !!problem" @click="confirm">确认过账</el-button>
+          <el-button type="primary" :disabled="locked || !!problem" @click="confirm">{{
+            orderCode === 'PD' ? '确认提交' : '确认过账'
+          }}</el-button>
         </template>
       </el-dialog>
       <el-dialog
@@ -147,7 +149,9 @@ function confirm() {
             <el-button v-if="printable" @click="router.push({ path: '/label', query: documentQuery })"
               >打印标签</el-button
             >
-            <el-button @click="router.push({ path: '/transactions', query: documentQuery })"
+            <el-button
+              v-if="can('ledger')"
+              @click="router.push({ path: '/transactions', query: documentQuery })"
               >查看流水</el-button
             >
             <el-button type="primary" @click="emit('close')">继续办理</el-button>
